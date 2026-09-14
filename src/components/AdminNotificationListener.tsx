@@ -95,26 +95,49 @@ export default function AdminNotificationListener() {
     }
   };
 
-  // Hybrid Real-time Database Trigger + Fast Fallback Polling (Every 6 seconds)
+  // Hybrid Real-time Database Trigger + Catch-up for missed orders + Fast Fallback Polling
   useEffect(() => {
     if (!isAdmin) return;
 
-    // 1. Initial snapshot of existing orders so we don't alert old orders
+    // Track last seen timestamp to alert any orders placed while app was closed
+    const lastSeenTime = localStorage.getItem('admin_last_checked_order_time') || new Date(Date.now() - 5 * 60 * 1000).toISOString();
+
+    // 1. Check for any recent orders created in the last 15 minutes that were missed while closed
     supabase
       .from('orders')
-      .select('id')
+      .select('id, customer_name, customer_phone, total, customer_city, created_at')
       .order('created_at', { ascending: false })
       .limit(30)
       .then(({ data }) => {
         if (data && Array.isArray(data)) {
+          // Identify any unread/missed recent orders
+          const recentMissed = data.filter(o => {
+            if (!o.created_at) return false;
+            const orderTime = new Date(o.created_at).getTime();
+            const lastCheckTime = new Date(lastSeenTime).getTime();
+            // Order occurred recently and after last seen time
+            return orderTime > lastCheckTime && (Date.now() - orderTime < 30 * 60 * 1000);
+          });
+
+          // Populate known orders set
           data.forEach(o => knownOrderIds.current.add(o.id));
+
+          // If there were missed orders while closed, notify immediately
+          if (recentMissed.length > 0) {
+            recentMissed.reverse().forEach((ord, index) => {
+              setTimeout(() => {
+                handleNewOrderReceived(ord);
+              }, index * 1200);
+            });
+          }
         }
+        localStorage.setItem('admin_last_checked_order_time', new Date().toISOString());
         isInitialized.current = true;
       });
 
     // 2. Supabase Realtime channel
     const channel = supabase
-      .channel('admin_realtime_orders_v2')
+      .channel('admin_realtime_orders_v3')
       .on(
         'postgres_changes',
         {
@@ -123,29 +146,29 @@ export default function AdminNotificationListener() {
           table: 'orders'
         },
         (payload) => {
-          if (!isInitialized.current) return;
           const newRow = payload.new as any;
           if (newRow && newRow.id) {
+            localStorage.setItem('admin_last_checked_order_time', new Date().toISOString());
             handleNewOrderReceived(newRow);
           }
         }
       )
       .subscribe();
 
-    // 3. High-reliability Poller (Every 6 seconds)
-    // Ensures 100% guarantee even if Supabase Realtime replication is disabled in SQL
+    // 3. High-reliability Poller (Every 5 seconds)
+    // Ensures 100% guarantee even if Supabase Realtime replication is delayed
     const interval = setInterval(async () => {
-      if (!isInitialized.current) return;
       try {
         const { data } = await supabase
           .from('orders')
           .select('id, customer_name, customer_phone, total, customer_city, created_at')
           .order('created_at', { ascending: false })
-          .limit(5);
+          .limit(10);
 
         if (data && Array.isArray(data)) {
           data.forEach(ord => {
             if (!knownOrderIds.current.has(ord.id)) {
+              localStorage.setItem('admin_last_checked_order_time', new Date().toISOString());
               handleNewOrderReceived(ord);
             }
           });
@@ -153,7 +176,7 @@ export default function AdminNotificationListener() {
       } catch (err) {
         // Silent error
       }
-    }, 6000);
+    }, 5000);
 
     return () => {
       supabase.removeChannel(channel);
