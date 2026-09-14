@@ -338,7 +338,20 @@ export default function Checkout() {
         console.warn('[Checkout] Supabase order sync note:', supaErr);
       }
 
-      
+      // 3. Multi-Admin Background Push Dispatch (Direct WebPush Trigger)
+      try {
+        fetch('/api/notifications/push-admin-order', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            orderId,
+            customerName: formData.name.trim(),
+            phone: cleanPhone,
+            total: Number(total) || 0,
+            district: formData.district || ''
+          })
+        }).catch(pushErr => console.warn('[Checkout] Admin push trigger notice:', pushErr));
+      } catch (e) {}
 
       // Also update local admin cache for instant visibility
       try {

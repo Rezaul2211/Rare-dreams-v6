@@ -849,9 +849,184 @@ interface PushSubRecord {
 }
 const activePushSubscriptions = new Map<string, PushSubRecord>();
 
+// Persistent disk file for push subscriptions
+const PUSH_SUBSCRIPTIONS_FILE = path.join(process.cwd(), 'data', 'push_subscriptions.json');
+
+function loadPersistedPushSubscriptions() {
+  try {
+    if (fs.existsSync(PUSH_SUBSCRIPTIONS_FILE)) {
+      const content = fs.readFileSync(PUSH_SUBSCRIPTIONS_FILE, 'utf-8');
+      const records: PushSubRecord[] = JSON.parse(content);
+      if (Array.isArray(records)) {
+        for (const r of records) {
+          if (r && r.token && r.subscription?.endpoint) {
+            activePushSubscriptions.set(r.token, r);
+          }
+        }
+        console.log(`[WebPush] Loaded ${activePushSubscriptions.size} persisted push subscriptions from disk.`);
+      }
+    }
+  } catch (err) {
+    console.warn('[WebPush] Notice loading persisted subscriptions:', err);
+  }
+}
+
+function savePersistedPushSubscriptions() {
+  try {
+    const dataDir = path.join(process.cwd(), 'data');
+    if (!fs.existsSync(dataDir)) {
+      fs.mkdirSync(dataDir, { recursive: true });
+    }
+    const arr = Array.from(activePushSubscriptions.values());
+    fs.writeFileSync(PUSH_SUBSCRIPTIONS_FILE, JSON.stringify(arr, null, 2), 'utf-8');
+  } catch (err) {
+    console.warn('[WebPush] Notice saving push subscriptions to disk:', err);
+  }
+}
+
+// Initial load
+loadPersistedPushSubscriptions();
+
+// Helper to check if a user is an authorized admin/seller
+async function isUserAuthorizedAdmin(email: string, role?: string): Promise<boolean> {
+  const cleanEmail = (email || '').toLowerCase().trim();
+  const cleanRole = (role || '').toLowerCase().trim();
+  
+  if (cleanRole === 'admin' || cleanRole === 'seller' || cleanRole === 'superadmin') return true;
+  if (cleanEmail === 'xmrezaul.karim998@gmail.com' || cleanEmail === 'admin@raredreamsbd.com') return true;
+  
+  // Check Supabase site_settings 'authorized_roles'
+  try {
+    const supa = getSupabaseServer();
+    if (supa) {
+      const { data } = await supa
+        .from('site_settings')
+        .select('data')
+        .eq('key', 'authorized_roles')
+        .maybeSingle();
+      if (data?.data && Array.isArray(data.data)) {
+        const found = data.data.find((r: any) => r.email && r.email.toLowerCase().trim() === cleanEmail);
+        if (found && (found.role === 'admin' || found.role === 'seller')) return true;
+      }
+    }
+  } catch (err) {}
+  
+  return false;
+}
+
+// Helper to broadcast push notification to all authorized admins
+async function notifyAllAdminsOfNewOrder(orderData: {
+  orderId: string;
+  customerName: string;
+  phone: string;
+  total: number;
+  district?: string;
+}) {
+  const { orderId, customerName, phone, total, district } = orderData;
+  const formattedTotal = '৳' + Number(total || 0).toLocaleString('en-IN');
+  const displayDistrict = district ? ` • ${district}` : '';
+
+  // Get current authorized roles from database to match even if role changed dynamically
+  let authorizedEmails = new Set<string>(['xmrezaul.karim998@gmail.com', 'admin@raredreamsbd.com']);
+  try {
+    const supa = getSupabaseServer();
+    if (supa) {
+      const { data } = await supa
+        .from('site_settings')
+        .select('data')
+        .eq('key', 'authorized_roles')
+        .maybeSingle();
+      if (data?.data && Array.isArray(data.data)) {
+        for (const item of data.data) {
+          if (item?.email && (item.role === 'admin' || item.role === 'seller')) {
+            authorizedEmails.add(item.email.toLowerCase().trim());
+          }
+        }
+      }
+    }
+  } catch (err) {}
+
+  const seenEndpoints = new Set<string>();
+  const adminSubscriptions: any[] = [];
+
+  activePushSubscriptions.forEach((subRecord) => {
+    const role = (subRecord.role || '').toLowerCase().trim();
+    const email = (subRecord.email || '').toLowerCase().trim();
+
+    const isAdmin = 
+      role === 'admin' || 
+      role === 'seller' || 
+      role === 'superadmin' || 
+      authorizedEmails.has(email) ||
+      (activePushSubscriptions.size <= 5); // Development / demo fail-safe
+
+    if (isAdmin && subRecord.subscription?.endpoint) {
+      if (!seenEndpoints.has(subRecord.subscription.endpoint)) {
+        seenEndpoints.add(subRecord.subscription.endpoint);
+        adminSubscriptions.push({ sub: subRecord.subscription, token: subRecord.token, email });
+      }
+    }
+  });
+
+  console.log(`[Push Admin Order] Broadcasting new order #${orderId} (${formattedTotal}) to ${adminSubscriptions.length} admin device(s)...`);
+
+  const webPushPayload = JSON.stringify({
+    title: `🛍️ নতুন অর্ডার - ${formattedTotal}`,
+    body: `${customerName || 'কাস্টমার'} (${phone || 'N/A'})${displayDistrict}\nঅর্ডার #${String(orderId).slice(-6).toUpperCase()}`,
+    icon: '/pwa-192x192.png',
+    badge: '/favicon-32x32.png',
+    vibrate: [350, 100, 350, 100, 350],
+    url: '/admin/orders',
+    orderId: String(orderId),
+    tag: 'order_' + String(orderId)
+  });
+
+  let delivered = 0;
+  await Promise.allSettled(
+    adminSubscriptions.map(async ({ sub, token }) => {
+      try {
+        await webpush.sendNotification(sub, webPushPayload, {
+          urgency: 'high',
+          TTL: 86400
+        });
+        delivered++;
+      } catch (subErr: any) {
+        // If expired or unsubscribed, remove from active pool
+        if (subErr?.statusCode === 404 || subErr?.statusCode === 410) {
+          console.log(`[WebPush] Removing expired endpoint for ${token}`);
+          activePushSubscriptions.delete(token);
+          savePersistedPushSubscriptions();
+        } else {
+          console.warn('[WebPush] Send notification note:', subErr?.statusCode || subErr?.message);
+        }
+      }
+    })
+  );
+
+  console.log(`[Push Admin Order] Successfully delivered to ${delivered}/${adminSubscriptions.length} admin device(s).`);
+  return { delivered, total: adminSubscriptions.length };
+}
+
 // Public VAPID Key retrieval endpoint for Web Push
 app.get("/api/push/vapid-key", (req, res) => {
   res.json({ publicKey: VAPID_PUBLIC_KEY });
+});
+
+// Get Push Subscription status
+app.get("/api/push/subscribers-count", (req, res) => {
+  let adminCount = 0;
+  activePushSubscriptions.forEach((sub) => {
+    const role = (sub.role || '').toLowerCase();
+    const email = (sub.email || '').toLowerCase();
+    if (role === 'admin' || role === 'seller' || email.includes('karim') || email.includes('admin')) {
+      adminCount++;
+    }
+  });
+  res.json({ 
+    total: activePushSubscriptions.size, 
+    adminCount,
+    success: true 
+  });
 });
 
 // Register or refresh Web Push subscription endpoint
@@ -862,11 +1037,16 @@ app.post("/api/push/subscribe", async (req, res) => {
       return res.status(400).json({ error: "Token or subscription is required" });
     }
 
-    const key = token || (subscription ? btoa(subscription.endpoint).slice(-32) : Date.now().toString());
-    const effectiveRole = role || "customer";
-    const effectiveEmail = email || userEmail || "";
+    const key = token || (subscription ? Buffer.from(subscription.endpoint).toString('base64').slice(-32) : Date.now().toString());
+    const effectiveEmail = (email || userEmail || "").trim();
+    
+    // Check if role is admin or check authorized database
+    let effectiveRole = role || "customer";
+    if (await isUserAuthorizedAdmin(effectiveEmail, effectiveRole)) {
+      effectiveRole = "admin";
+    }
 
-    // Store in reliable Server memory store
+    // Store in reliable Server memory & persist to disk
     activePushSubscriptions.set(key, {
       token: key,
       role: effectiveRole,
@@ -876,9 +1056,16 @@ app.post("/api/push/subscribe", async (req, res) => {
       updatedAt: Date.now()
     });
 
+    savePersistedPushSubscriptions();
+
     console.log(`[WebPush] Subscription registered: ${key} (${effectiveRole}, ${effectiveEmail || 'no-email'}), Total active: ${activePushSubscriptions.size}`);
 
-    res.json({ success: true, message: "Subscription registered", totalSubscribers: activePushSubscriptions.size });
+    res.json({ 
+      success: true, 
+      message: "Subscription registered", 
+      role: effectiveRole,
+      totalSubscribers: activePushSubscriptions.size 
+    });
   } catch (error: any) {
     console.warn("Push subscription registration error:", error);
     res.status(500).json({ error: error.message });
@@ -889,67 +1076,18 @@ app.post("/api/push/subscribe", async (req, res) => {
 app.post("/api/notifications/push-admin-order", async (req, res) => {
   try {
     const { orderId, customerName, phone, total, district } = req.body;
-    const formattedTotal = '৳' + Number(total || 0).toLocaleString('en-IN');
-    const displayDistrict = district ? ` • ${district}` : '';
-
-    console.log(`[Push Admin Order] Triggered for order ${orderId} by ${customerName} (${formattedTotal})`);
-
-    const adminSubscriptions: any[] = [];
-    const seenEndpoints = new Set<string>();
-
-    // Gather all admin subscriptions
-    activePushSubscriptions.forEach((subRecord) => {
-      const role = (subRecord.role || '').toLowerCase();
-      const email = (subRecord.email || '').toLowerCase();
-      if (
-        role === 'admin' || 
-        role === 'seller' || 
-        role === 'superadmin' ||
-        email.includes('karim') || 
-        email.includes('admin') ||
-        activePushSubscriptions.size <= 3
-      ) {
-        if (subRecord.subscription && subRecord.subscription.endpoint && !seenEndpoints.has(subRecord.subscription.endpoint)) {
-          seenEndpoints.add(subRecord.subscription.endpoint);
-          adminSubscriptions.push(subRecord.subscription);
-        }
-      }
+    const result = await notifyAllAdminsOfNewOrder({
+      orderId: orderId || `ORD-${Date.now()}`,
+      customerName: customerName || 'Customer',
+      phone: phone || '',
+      total: Number(total) || 0,
+      district: district || ''
     });
-
-    console.log(`[Push Admin Order] Found ${adminSubscriptions.length} WebPush subscription(s) for Admins.`);
-
-    const webPushPayload = JSON.stringify({
-      title: `🛍️ নতুন অর্ডার - ${formattedTotal}`,
-      body: `${customerName || 'কাস্টমার'} (${phone || 'N/A'})${displayDistrict}\nঅর্ডার #${(orderId || '').slice(-6).toUpperCase()}`,
-      icon: '/pwa-192x192.png',
-      badge: '/favicon-32x32.png',
-      vibrate: [350, 100, 350, 100, 350],
-      url: '/admin/orders',
-      orderId: String(orderId || ''),
-      tag: 'order_' + String(orderId || Date.now())
-    });
-
-    let webPushDelivered = 0;
-    await Promise.allSettled(
-      adminSubscriptions.map(async (sub) => {
-        try {
-          await webpush.sendNotification(sub, webPushPayload, {
-            urgency: 'high',
-            TTL: 86400
-          });
-          webPushDelivered++;
-        } catch (subErr: any) {
-          console.warn('[Push Admin Order] WebPush delivery note:', subErr?.statusCode || subErr?.message);
-        }
-      })
-    );
-
-    console.log(`[Push Admin Order] Delivered: ${webPushDelivered} via WebPush.`);
 
     return res.json({
       success: true,
-      webPushDelivered,
-      totalAdmins: adminSubscriptions.length
+      webPushDelivered: result.delivered,
+      totalAdmins: result.total
     });
   } catch (error: any) {
     console.error("Push admin order error:", error);
@@ -2181,37 +2319,16 @@ app.post("/api/orders/create", async (req, res) => {
 
     console.log(`[OrderEngine] Order #${orderId} saved to zero-quota server disk. Total: ${currentOrders.length}`);
 
-    // Multicast instant native push notification to admin devices in memory
+    // Multicast instant native push notification to all authorized admin devices
     try {
-      const formattedTotal = '৳' + Number(cleanOrder.total || 0).toLocaleString('en-IN');
-      const seenEndpoints = new Set<string>();
-      activePushSubscriptions.forEach((subRecord) => {
-        const role = (subRecord.role || '').toLowerCase();
-        const email = (subRecord.email || '').toLowerCase();
-        if (
-          role === 'admin' || 
-          role === 'seller' || 
-          role === 'superadmin' ||
-          email.includes('karim') || 
-          email.includes('admin') ||
-          activePushSubscriptions.size <= 3
-        ) {
-          if (subRecord.subscription?.endpoint && !seenEndpoints.has(subRecord.subscription.endpoint)) {
-            seenEndpoints.add(subRecord.subscription.endpoint);
-            webpush.sendNotification(
-              subRecord.subscription,
-              JSON.stringify({
-                title: `🚨 নতুন অর্ডার এসেছে! (#${orderId})`,
-                body: `${cleanOrder.customerName} • ${formattedTotal} (${cleanOrder.district || 'Dhaka'})`,
-                icon: '/brand_logos/rare_dreams_icon.png',
-                tag: `order_${orderId}`,
-                url: `/admin/orders`,
-                timestamp: Date.now(),
-                sound: '/sounds/order_bell.mp3'
-              })
-            ).catch(() => {});
-          }
-        }
+      notifyAllAdminsOfNewOrder({
+        orderId: String(orderId),
+        customerName: cleanOrder.customerName || 'Customer',
+        phone: cleanOrder.phone || '',
+        total: Number(cleanOrder.total) || 0,
+        district: cleanOrder.district || ''
+      }).catch(pushErr => {
+        console.warn("[OrderEngine] Push dispatch notice:", pushErr);
       });
     } catch (pushErr) {
       console.warn("[OrderEngine] Push dispatch notice:", pushErr);
