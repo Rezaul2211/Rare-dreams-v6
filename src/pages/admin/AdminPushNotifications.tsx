@@ -10,7 +10,11 @@ import {
   Users, 
   RefreshCw,
   ExternalLink,
-  Info
+  Info,
+  Database,
+  Code,
+  Copy,
+  Check
 } from 'lucide-react';
 import { useAuthStore } from '../../store/useAuthStore';
 import { 
@@ -41,6 +45,7 @@ export default function AdminPushNotifications() {
 
   // Subscriber count from server or Supabase
   const [subscribers, setSubscribers] = useState<{ total: number; adminCount: number }>({ total: 0, adminCount: 0 });
+  const [copiedSql, setCopiedSql] = useState(false);
 
   const fetchSubscribersCount = async () => {
     // 1. Try fetching from Supabase cloud database (100% available without proxy issues)
@@ -450,6 +455,128 @@ export default function AdminPushNotifications() {
             </button>
           </div>
         </form>
+      </div>
+
+      {/* Supabase SQL Database Trigger & Realtime Activation */}
+      <div className="bg-white rounded-2xl p-6 border border-neutral-200/80 shadow-xs space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center shrink-0">
+              <Database size={22} />
+            </div>
+            <div>
+              <h3 className="text-base font-bold text-neutral-900 flex items-center gap-2">
+                সুপাবেস (Supabase) এসকিউএল কমান্ড রান করবেন যেভাবে
+                <span className="text-[11px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-bold">100% Reliable</span>
+              </h3>
+              <p className="text-xs text-neutral-500 mt-0.5">
+                অর্ডার আসা মাত্রই সুপাবেসের মাধ্যমে ইনস্ট্যান্ট রিয়েল-টাইম অ্যালার্ট এবং সাইট সেটিংস পারসিস্টেন্স পুরোপুরি সচল রাখার এসকিউএল স্ক্রিপ্ট।
+              </p>
+            </div>
+          </div>
+
+          <button
+            onClick={() => {
+              const sqlCode = `-- ==========================================
+-- RARE DREAMS SUPABASE SQL SETUP SCRIPT
+-- ==========================================
+
+-- 1. Create orders table if not already created
+CREATE TABLE IF NOT EXISTS public.orders (
+  id TEXT PRIMARY KEY,
+  order_number TEXT,
+  customer_name TEXT,
+  customer_phone TEXT,
+  customer_address TEXT,
+  customer_city TEXT,
+  customer_notes TEXT,
+  items JSONB DEFAULT '[]'::jsonb,
+  subtotal NUMERIC DEFAULT 0,
+  delivery_charge NUMERIC DEFAULT 0,
+  discount NUMERIC DEFAULT 0,
+  total NUMERIC DEFAULT 0,
+  payment_method TEXT DEFAULT 'cod',
+  payment_status TEXT DEFAULT 'pending',
+  order_status TEXT DEFAULT 'pending',
+  source TEXT DEFAULT 'website',
+  created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()),
+  updated_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now())
+);
+
+-- 2. Create site_settings table for Admin push subscriptions & store configs
+CREATE TABLE IF NOT EXISTS public.site_settings (
+  key TEXT PRIMARY KEY,
+  data JSONB NOT NULL,
+  updated_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now())
+);
+
+-- 3. Enable Supabase Realtime for orders and site_settings
+ALTER PUBLICATION supabase_realtime ADD TABLE public.orders;
+ALTER PUBLICATION supabase_realtime ADD TABLE public.site_settings;
+
+-- 4. Enable Row Level Security (RLS) with Public Open Policies
+ALTER TABLE public.orders ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.site_settings ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Public full access on orders" ON public.orders;
+CREATE POLICY "Public full access on orders" ON public.orders FOR ALL USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Public full access on site_settings" ON public.site_settings;
+CREATE POLICY "Public full access on site_settings" ON public.site_settings FOR ALL USING (true) WITH CHECK (true);
+
+-- 5. Add index for fast order queries
+CREATE INDEX IF NOT EXISTS idx_orders_created_at ON public.orders (created_at DESC);`;
+              navigator.clipboard.writeText(sqlCode);
+              setCopiedSql(true);
+              setTimeout(() => setCopiedSql(false), 3000);
+            }}
+            className="self-start sm:self-auto inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-bold transition-all shadow-xs cursor-pointer"
+          >
+            {copiedSql ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
+            {copiedSql ? 'কপি হয়েছে!' : 'পুরো SQL কোড কপি করুন'}
+          </button>
+        </div>
+
+        <div className="bg-neutral-950 text-neutral-200 rounded-xl p-4 text-xs font-mono overflow-x-auto max-h-56 leading-relaxed border border-neutral-800">
+          <pre>{`-- ১. Supabase Dashboard (https://supabase.com/dashboard) এ ঢুকুন
+-- ২. বাম পাশের মেনু থেকে "SQL Editor" এ ক্লিক করুন
+-- ৩. "New Query" ওপেন করে নিচের কোড পেস্ট করে "RUN" বাটনে চাপুন:
+
+CREATE TABLE IF NOT EXISTS public.orders (
+  id TEXT PRIMARY KEY,
+  order_number TEXT,
+  customer_name TEXT,
+  customer_phone TEXT,
+  customer_address TEXT,
+  customer_city TEXT,
+  customer_notes TEXT,
+  items JSONB DEFAULT '[]'::jsonb,
+  subtotal NUMERIC DEFAULT 0,
+  delivery_charge NUMERIC DEFAULT 0,
+  discount NUMERIC DEFAULT 0,
+  total NUMERIC DEFAULT 0,
+  payment_method TEXT DEFAULT 'cod',
+  payment_status TEXT DEFAULT 'pending',
+  order_status TEXT DEFAULT 'pending',
+  source TEXT DEFAULT 'website',
+  created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()),
+  updated_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now())
+);
+
+CREATE TABLE IF NOT EXISTS public.site_settings (
+  key TEXT PRIMARY KEY,
+  data JSONB NOT NULL,
+  updated_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now())
+);
+
+ALTER PUBLICATION supabase_realtime ADD TABLE public.orders;
+ALTER PUBLICATION supabase_realtime ADD TABLE public.site_settings;`}</pre>
+        </div>
+
+        <p className="text-[11px] text-neutral-500 flex items-center gap-1.5">
+          <Info size={14} className="text-blue-500 shrink-0" />
+          <span>এই কমান্ড রান করলে সুপাবেসের <strong>Realtime Replication</strong> সক্রিয় হয়ে যায়, ফলে কাস্টমার অর্ডার করার ১ সেকেন্ডের মধ্যে ব্রাউজার বন্ধ থাকলেও সার্ভার পুশ পাঠাতে পারে।</span>
+        </p>
       </div>
 
       {/* Guide on How it Works for Mobile Background Delivery */}

@@ -926,7 +926,37 @@ async function notifyAllAdminsOfNewOrder(orderData: {
   const formattedTotal = '৳' + Number(total || 0).toLocaleString('en-IN');
   const displayDistrict = district ? ` • ${district}` : '';
 
-  // Get current authorized roles from database to match even if role changed dynamically
+  // 1. Load active push subscriptions from Supabase cloud database to ensure ALL subscribed admin devices receive it
+  try {
+    const supa = getSupabaseServer();
+    if (supa) {
+      const { data: pushSettings } = await supa
+        .from('site_settings')
+        .select('data')
+        .eq('key', 'admin_push_subscriptions')
+        .maybeSingle();
+
+      if (pushSettings?.data && Array.isArray(pushSettings.data)) {
+        for (const r of pushSettings.data) {
+          if (r && r.subscription?.endpoint) {
+            const tokenKey = r.token || Buffer.from(r.subscription.endpoint).toString('base64').slice(-32);
+            activePushSubscriptions.set(tokenKey, {
+              token: tokenKey,
+              role: r.role || 'admin',
+              userId: r.userId || 'admin_user',
+              email: r.email || '',
+              subscription: r.subscription,
+              updatedAt: Date.now()
+            });
+          }
+        }
+      }
+    }
+  } catch (supaSubErr) {
+    console.warn('[WebPush] Error fetching Supabase push subscriptions:', supaSubErr);
+  }
+
+  // 2. Get current authorized roles from database to match even if role changed dynamically
   let authorizedEmails = new Set<string>(['xmrezaul.karim998@gmail.com', 'admin@raredreamsbd.com']);
   try {
     const supa = getSupabaseServer();
