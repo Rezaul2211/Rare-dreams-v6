@@ -23,6 +23,7 @@ import { useLanguageStore, translateCategory } from '../store/useLanguageStore';
 import SEO from '../components/SEO';
 import { usePublishedProducts } from '../hooks/usePublishedProducts';
 import { matchesCategoryGroup } from '../utils/productUtils';
+import { getSupabaseSetting } from '../lib/supabaseDb';
 
 // Zero dummy showcases: Only real user-uploaded products are displayed
 const MEN_SHOWCASE: Product[] = [];
@@ -226,11 +227,25 @@ export default function Home() {
   const { language } = useLanguageStore();
   const { products: allProducts, loading } = usePublishedProducts();
 
-  // Fetch Homepage Customization Settings from Firestore & Cache in localStorage
+  // Fetch Homepage Customization Settings from Supabase & Server
   useEffect(() => {
     let isMounted = true;
 
-    // Zero-quota server fallback check (runs immediately and works even if Firestore quota exceeded)
+    // 1. Fetch from Supabase site_settings
+    getSupabaseSetting<{ list: BannerSlide[] }>('homepage_banners', { list: [] })
+      .then((data) => {
+        if (!isMounted) return;
+        if (data?.list && Array.isArray(data.list) && data.list.length > 0) {
+          setHeroSlides(data.list);
+          try {
+            localStorage.setItem('rare_dreams_hero_slides', JSON.stringify(data.list));
+          } catch {}
+          return;
+        }
+      })
+      .catch(() => {});
+
+    // 2. Fetch from server disk settings API as robust fallback
     fetch('/api/site-settings')
       .then((res) => res.json())
       .then((data) => {
@@ -247,60 +262,6 @@ export default function Home() {
       })
       .catch(() => {});
 
-    const fetchHomepageSettings = async () => {
-      try {
-        
-        const { data, error } = await supabase.from('store_settings').select('*').eq('id', 'homepage').single();
-        const docSnap = { exists: () => !error && !!data, data: () => data };
-
-        if (isMounted && docSnap.exists()) {
-          const data = docSnap.data();
-
-          // Synchronize Categories from Homepage Settings if present
-          if (data.categories && Array.isArray(data.categories) && data.categories.length > 0) {
-            setCategoriesFromHomepage(data.categories);
-          }
-
-          if (data.banners && Array.isArray(data.banners) && data.banners.length > 0) {
-            const legacyUrl1 = 'https://images.unsplash.com/photo-1507679799987-c73779587ccf?q=80&w=2071&auto=format&fit=crop';
-            const legacyUrl2 = 'https://images.unsplash.com/photo-1445205170230-053b83016050?q=80&w=2071&auto=format&fit=crop';
-            
-            const merged = data.banners.map((b: any, idx: number) => {
-              const def = DEFAULT_HERO_SLIDES[idx] || DEFAULT_HERO_SLIDES[0];
-              const isOldUnsplash = b.image === legacyUrl1 || b.image === legacyUrl2;
-              const finalImage = (!b.image || isOldUnsplash) ? def.image : b.image;
-
-              const isBadText = b.title === 'New Season Collection' || b.title === 'Winter Essentials' || b.tag === 'NEW COLLECTION 2025' || (b.title === 'Redefine Your' && b.tag === 'NEW COLLECTION 2025');
-
-              return {
-                ...def,
-                ...b,
-                image: finalImage,
-                title: isBadText ? def.title : (b.title || def.title),
-                titleAccent: isBadText ? def.titleAccent : (b.titleAccent || def.titleAccent),
-                subtitle: isBadText ? def.subtitle : (b.subtitle || def.subtitle),
-                tag: isBadText ? def.tag : (b.tag || def.tag),
-                theme: b.theme || def.theme,
-                tagColor: b.tagColor || def.tagColor,
-                titleColor: b.titleColor || def.titleColor,
-                accentColor: b.accentColor || def.accentColor,
-                subtitleColor: b.subtitleColor || def.subtitleColor,
-                buttonBg: b.buttonBg || def.buttonBg,
-                buttonText: b.buttonText || def.buttonText,
-              };
-            });
-
-            setHeroSlides(merged);
-            try {
-              localStorage.setItem('rare_dreams_hero_slides', JSON.stringify(merged));
-            } catch {}
-          }
-        }
-      } catch {
-        // Use current / cached hero slides
-      }
-    };
-    fetchHomepageSettings();
     return () => { isMounted = false; };
   }, [setCategoriesFromHomepage]);
 

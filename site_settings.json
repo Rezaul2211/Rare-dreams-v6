@@ -1,0 +1,52 @@
+{
+  "banners": [
+    {
+      "id": 1,
+      "image": "https://images.unsplash.com/photo-1516257984-b1b4d707412e?q=80&w=1200&q=70&auto=format&fit=crop",
+      "tag": "NEW ARRIVALS",
+      "title": "Timeless Luxury",
+      "titleAccent": "",
+      "subtitle": "Exclusive fashion designed for the modern lifestyle.",
+      "link": "/category/Men",
+      "theme": "dark",
+      "tagColor": "#C69A4C",
+      "titleColor": "#FFFFFF",
+      "accentColor": "#C69A4C",
+      "subtitleColor": "#F4F4F5",
+      "buttonBg": "#FFFFFF",
+      "buttonText": "#0A0A0A"
+    },
+    {
+      "id": 2,
+      "image": "https://images.unsplash.com/photo-1490481651871-ab68de25d43d?q=80&w=1200&q=70&auto=format&fit=crop",
+      "tag": "EXCLUSIVE COLLECTION",
+      "title": "Elegance Redefined",
+      "titleAccent": "",
+      "subtitle": "Graceful silhouettes tailored for every special moment.",
+      "link": "/category/Women",
+      "theme": "olive",
+      "tagColor": "#556B4E",
+      "titleColor": "#1C1917",
+      "accentColor": "#556B4E",
+      "subtitleColor": "#2D3748",
+      "buttonBg": "#4E6247",
+      "buttonText": "#FFFFFF"
+    },
+    {
+      "id": 3,
+      "image": "https://images.unsplash.com/photo-1584917865442-de89df76afd3?q=80&w=1200&q=70&auto=format&fit=crop",
+      "tag": "PREMIUM ACCESSORIES",
+      "title": "The Signature Touch",
+      "titleAccent": "",
+      "subtitle": "Distinctive details crafted to complete your look.",
+      "link": "/category/Accessories",
+      "theme": "pink",
+      "tagColor": "#B76E79",
+      "titleColor": "#1C1917",
+      "accentColor": "#B76E79",
+      "subtitleColor": "#374151",
+      "buttonBg": "#B36270",
+      "buttonText": "#FFFFFF"
+    }
+  ]
+}

@@ -11,6 +11,7 @@ import { useStoreConfigStore, DEFAULT_STORE_CONFIG } from '../../store/useStoreC
 import { useCategoryStore, CategoryItem } from '../../store/useCategoryStore';
 import { StoreConfig } from '../../types';
 import { safeRandomUUID } from '../../lib/uuid';
+import { getSupabaseSetting, setSupabaseSetting } from '../../lib/supabaseDb';
 
 export interface BannerSlide {
   id: number;
@@ -39,10 +40,10 @@ export const DEFAULT_HERO_SLIDES: BannerSlide[] = [
   {
     id: 1,
     image: 'https://images.unsplash.com/photo-1516257984-b1b4d707412e?q=80&w=1200&q=70&auto=format&fit=crop',
-    tag: 'NEW COLLECTION 2026',
-    title: 'Elevate Your',
-    titleAccent: 'Everyday Style',
-    subtitle: 'Timeless looks. Premium quality.\nMade for you.',
+    tag: 'NEW ARRIVALS',
+    title: 'Timeless Luxury',
+    titleAccent: '',
+    subtitle: 'Exclusive fashion designed for the modern lifestyle.',
     link: '/category/Men',
     theme: 'dark',
     tagColor: '#C69A4C',
@@ -55,10 +56,10 @@ export const DEFAULT_HERO_SLIDES: BannerSlide[] = [
   {
     id: 2,
     image: 'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?q=80&w=1200&q=70&auto=format&fit=crop',
-    tag: 'NEW COLLECTION 2026',
-    title: 'Redefine Your',
-    titleAccent: 'Every Occasion',
-    subtitle: 'Versatile styles for every moment.\nCrafted for comfort. Designed for you.',
+    tag: 'EXCLUSIVE COLLECTION',
+    title: 'Elegance Redefined',
+    titleAccent: '',
+    subtitle: 'Graceful silhouettes tailored for every special moment.',
     link: '/category/Women',
     theme: 'olive',
     tagColor: '#556B4E',
@@ -71,10 +72,10 @@ export const DEFAULT_HERO_SLIDES: BannerSlide[] = [
   {
     id: 3,
     image: 'https://images.unsplash.com/photo-1584917865442-de89df76afd3?q=80&w=1200&q=70&auto=format&fit=crop',
-    tag: 'LUXURY ACCESSORIES',
-    title: 'The Finest Details',
-    titleAccent: 'Make The Difference',
-    subtitle: 'Premium accessories to\ncomplete your style.',
+    tag: 'PREMIUM ACCESSORIES',
+    title: 'The Signature Touch',
+    titleAccent: '',
+    subtitle: 'Distinctive details crafted to complete your look.',
     link: '/category/Accessories',
     theme: 'pink',
     tagColor: '#B76E79',
@@ -129,7 +130,15 @@ export default function AdminSettings() {
   useEffect(() => {
     fetchCategories();
 
-    // 1. Sync from server site-settings API (immune to Firestore quota limits)
+    // 1. Sync from Supabase site_settings and server site-settings API
+    getSupabaseSetting<{ list: BannerSlide[] }>('homepage_banners', { list: [] })
+      .then((data) => {
+        if (data?.list && Array.isArray(data.list) && data.list.length > 0) {
+          setBanners(data.list);
+        }
+      })
+      .catch(() => {});
+
     fetch('/api/site-settings')
       .then((res) => res.json())
       .then((data) => {
@@ -426,11 +435,12 @@ export default function AdminSettings() {
         console.error("Error saving categories:", catErr);
       }
 
-      // 3. Save Homepage Banners & Categories to Firestore
+      // 3. Save Homepage Banners to Supabase & LocalStorage
       try {
         localStorage.setItem('rare_dreams_hero_slides', JSON.stringify(banners));
+        await setSupabaseSetting('homepage_banners', { list: banners });
       } catch (hpErr) {
-        console.warn("Firestore error saving homepage settings:", hpErr);
+        console.warn("Error saving homepage banners:", hpErr);
       }
 
       // 4. Save everything to zero-quota permanent server disk (immune to Firestore quota limits!)
