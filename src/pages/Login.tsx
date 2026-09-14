@@ -166,7 +166,12 @@ export default function Login({ initialTab }: LoginProps) {
           password
         });
         
-        if (signInError) throw signInError;
+        if (signInError) {
+          if (signInError.message === 'Invalid login credentials') {
+            throw new Error('Invalid email or password. If you originally signed up with Google or Facebook, please use the social login buttons below, or click "Forgot password" to reset your password.');
+          }
+          throw signInError;
+        }
         
         const role = await fetchUserRole(emailClean, data.user?.id);
         navigate(getDestinationUrl(role));

@@ -1,8 +1,8 @@
 import { createClient } from '@supabase/supabase-js';
 
 // Production Supabase project configuration (Public Client-Side)
-const DEFAULT_SUPABASE_URL = 'https://raqjssulymtgbeywdbjo.supabase.co';
-const DEFAULT_SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJhcWpzc3VseW10Z2JleXdkYmpvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzkxMDA1MTIsImV4cCI6MjA5NDY3NjUxMn0.mnEwOHMM0vRjg54dvX5LIX56lshaRbiPUNVMPrTp4xo';
+const DEFAULT_SUPABASE_URL = 'https://ijopjjhqznggyiwzgoce.supabase.co';
+const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_bEiyoxRI1qpBddh7McHnyQ_pPCJkL0m';
 
 let _url = DEFAULT_SUPABASE_URL;
 try {
