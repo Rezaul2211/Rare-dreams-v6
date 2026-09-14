@@ -122,12 +122,14 @@ export default function AdminProducts() {
     setLoading(true);
 
     // 1. Primary Zero-Quota Server API Fetch
+    let foundProducts = false;
     try {
       const srvRes = await fetch('/api/products');
       if (srvRes.ok) {
         const srvData = await srvRes.json();
         if (Array.isArray(srvData?.products) && srvData.products.length > 0) {
           setProducts(srvData.products);
+          foundProducts = true;
           setLoading(false);
         }
       }
@@ -135,55 +137,57 @@ export default function AdminProducts() {
       console.warn("Server products fetch note:", srvErr);
     }
 
-    // 2. Supabase Cloud Database Fetch (Zero Quota, Fast & Reliable)
-    try {
-      const { data: supaProducts, error: supaErr } = await supabase
-        .from('products')
-        .select('*')
-        .order('created_at', { ascending: false });
+    // 2. Supabase Cloud Database Fetch (if server didn't already supply products)
+    if (!foundProducts) {
+      try {
+        const { data: supaProducts, error: supaErr } = await supabase
+          .from('products')
+          .select('*')
+          .order('created_at', { ascending: false });
 
-      if (!supaErr && Array.isArray(supaProducts) && supaProducts.length > 0) {
-        const mappedProducts: Product[] = supaProducts.map((p: any) => ({
-          id: p.id,
-          name: p.name,
-          price: Number(p.price) || 0,
-          originalPrice: p.original_price ? Number(p.original_price) : undefined,
-          costPrice: p.cost_price ? Number(p.cost_price) : undefined,
-          discount: p.discount_percentage ? Number(p.discount_percentage) : undefined,
-          category: p.category || '',
-          subcategory: p.subcategory || '',
-          description: p.description || '',
-          image: p.image || (p.images && p.images[0]) || '',
-          images: Array.isArray(p.images) ? p.images : [],
-          sizes: Array.isArray(p.sizes) ? p.sizes : [],
-          colors: Array.isArray(p.colors) ? p.colors : [],
-          sizeOptions: Array.isArray(p.size_options) ? p.size_options : [],
-          colorOptions: Array.isArray(p.color_options) ? p.color_options : [],
-          colorImageMap: p.color_image_map || {},
-          sku: p.sku || '',
-          stockQuantity: Number(p.stock_quantity) || 10,
-          inStock: p.in_stock !== false,
-          rating: Number(p.rating) || 5,
-          reviewsCount: Number(p.reviews_count) || 0,
-          isFeatured: Boolean(p.is_featured),
-          isFlashSale: Boolean(p.is_flash_sale),
-          isNew: Boolean(p.is_new),
-          isBestSeller: Boolean(p.is_best_seller),
-          isMostLoved: Boolean(p.is_most_loved),
-          dailyDrop: Boolean(p.daily_drop),
-          videoUrl: p.video_url || '',
-          status: p.status || 'published',
-          createdAt: p.created_at ? new Date(p.created_at) : new Date(),
-        }));
+        if (!supaErr && Array.isArray(supaProducts) && supaProducts.length > 0) {
+          const mappedProducts: Product[] = supaProducts.map((p: any) => ({
+            id: p.id,
+            name: p.name,
+            price: Number(p.price) || 0,
+            originalPrice: p.original_price ? Number(p.original_price) : undefined,
+            costPrice: p.cost_price ? Number(p.cost_price) : undefined,
+            discount: p.discount_percentage ? Number(p.discount_percentage) : undefined,
+            category: p.category || '',
+            subcategory: p.subcategory || '',
+            description: p.description || '',
+            image: p.image || (p.images && p.images[0]) || '',
+            images: Array.isArray(p.images) ? p.images : [],
+            sizes: Array.isArray(p.sizes) ? p.sizes : [],
+            colors: Array.isArray(p.colors) ? p.colors : [],
+            sizeOptions: Array.isArray(p.size_options) ? p.size_options : [],
+            colorOptions: Array.isArray(p.color_options) ? p.color_options : [],
+            colorImageMap: p.color_image_map || {},
+            sku: p.sku || '',
+            stockQuantity: Number(p.stock_quantity) || 10,
+            inStock: p.in_stock !== false,
+            rating: Number(p.rating) || 5,
+            reviewsCount: Number(p.reviews_count) || 0,
+            isFeatured: Boolean(p.is_featured),
+            isFlashSale: Boolean(p.is_flash_sale),
+            isNew: Boolean(p.is_new),
+            isBestSeller: Boolean(p.is_best_seller),
+            isMostLoved: Boolean(p.is_most_loved),
+            dailyDrop: Boolean(p.daily_drop),
+            videoUrl: p.video_url || '',
+            status: p.status || 'published',
+            createdAt: p.created_at ? new Date(p.created_at) : new Date(),
+          }));
 
-        setProducts(mappedProducts);
-        setLoading(false);
+          setProducts(mappedProducts);
+          foundProducts = true;
+          setLoading(false);
+        }
+      } catch (supaErr) {
+        console.warn("Supabase products fetch note:", supaErr);
       }
-    } catch (supaErr) {
-      console.warn("Supabase products fetch note:", supaErr);
-    } finally {
-      setLoading(false);
     }
+    setLoading(false);
   }, []);
 
   useEffect(() => {
