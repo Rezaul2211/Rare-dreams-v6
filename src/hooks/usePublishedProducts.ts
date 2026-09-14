@@ -244,35 +244,9 @@ export async function fetchSingleProduct(id: string): Promise<Product | null> {
   return null;
 }
 
-// Core network fetch: Queries server disk & Firestore for authentic uploaded products
+// Core network fetch: Queries Supabase Cloud Database for authentic uploaded products
 async function executeFetch(): Promise<Product[]> {
-  // 1. Primary Server API Fetch (Fast local disk cache)
-  try {
-    const srvRes = await fetch('/api/products');
-    const contentType = srvRes.headers.get('content-type') || '';
-    if (srvRes.ok && contentType.includes('application/json')) {
-      const srvData = await srvRes.json();
-      if (Array.isArray(srvData?.products)) {
-        const srvList: Product[] = srvData.products
-          .filter(isRealUploadedProduct)
-          .map((p: any) => ({
-            ...p,
-            createdAt: p.createdAt ? new Date(p.createdAt) : new Date(),
-          }))
-          .filter((p: any) => p.status !== 'draft' && p.status !== 'archived');
-
-        inMemoryProducts = srvList;
-        lastFetchTimestamp = Date.now();
-        saveToLocalStorage(srvList);
-        notifyListeners(srvList);
-        return srvList;
-      }
-    }
-  } catch (srvErr) {
-    console.warn("Server products API notice:", srvErr);
-  }
-
-  // 3. Supabase Cloud Database Fetch (Zero Quota, Fast & Reliable everywhere)
+  // 1. Primary Supabase Cloud Database Fetch (Direct & Real-time)
   try {
     const { data: supaProducts, error: supaErr } = await supabase
       .from('products')
@@ -281,7 +255,9 @@ async function executeFetch(): Promise<Product[]> {
       .neq('status', 'archived')
       .order('created_at', { ascending: false });
 
-    if (!supaErr && Array.isArray(supaProducts) && supaProducts.length > 0) {
+    if (supaErr) {
+      console.error("[usePublishedProducts] Supabase fetch error:", supaErr.message || supaErr);
+    } else if (Array.isArray(supaProducts) && supaProducts.length > 0) {
       const list: Product[] = supaProducts
         .filter(isRealUploadedProduct)
         .map((p: any) => ({
@@ -295,7 +271,7 @@ async function executeFetch(): Promise<Product[]> {
           subcategory: p.subcategory || '',
           description: p.description || '',
           image: p.image || (p.images && p.images[0]) || '',
-          images: Array.isArray(p.images) ? p.images : [],
+          images: Array.isArray(p.images) ? p.images : (p.image ? [p.image] : []),
           sizes: Array.isArray(p.sizes) ? p.sizes : [],
           colors: Array.isArray(p.colors) ? p.colors : [],
           sizeOptions: Array.isArray(p.size_options) ? p.size_options : [],
@@ -326,10 +302,38 @@ async function executeFetch(): Promise<Product[]> {
       }
     }
   } catch (supaErr) {
-    console.warn("Supabase collection fetch note:", supaErr);
+    console.error("[usePublishedProducts] Supabase exception:", supaErr);
   }
 
-  // 4. Fallback to in-memory or localStorage or bundled products
+  // 2. Server API fallback
+  try {
+    const srvRes = await fetch('/api/products');
+    const contentType = srvRes.headers.get('content-type') || '';
+    if (srvRes.ok && contentType.includes('application/json')) {
+      const srvData = await srvRes.json();
+      if (Array.isArray(srvData?.products)) {
+        const srvList: Product[] = srvData.products
+          .filter(isRealUploadedProduct)
+          .map((p: any) => ({
+            ...p,
+            createdAt: p.createdAt ? new Date(p.createdAt) : new Date(),
+          }))
+          .filter((p: any) => p.status !== 'draft' && p.status !== 'archived');
+
+        if (srvList.length > 0) {
+          inMemoryProducts = srvList;
+          lastFetchTimestamp = Date.now();
+          saveToLocalStorage(srvList);
+          notifyListeners(srvList);
+          return srvList;
+        }
+      }
+    }
+  } catch (srvErr) {
+    console.warn("[usePublishedProducts] Server fallback notice:", srvErr);
+  }
+
+  // 3. Fallback to in-memory or localStorage or authentic bundled products
   if (inMemoryProducts && inMemoryProducts.length > 0) {
     return inMemoryProducts;
   }

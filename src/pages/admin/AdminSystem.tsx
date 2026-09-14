@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, memo } from 'react';
 import { Link } from 'react-router-dom';
-import { supabase, supabaseAdmin } from '../../lib/supabase';
+import { supabase } from '../../lib/supabase';
 import { assignUserRoleByEmail, revokeUserRoleByEmail, SUPER_ADMIN_EMAIL } from '../../lib/roles';
 import { seedProductsIfEmpty } from '../../lib/seed';
 import { 

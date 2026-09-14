@@ -122,84 +122,76 @@ export default function AdminProducts() {
   const fetchProducts = useCallback(async () => {
     setLoading(true);
 
-    // 1. Primary Zero-Quota Server API Fetch
-    let foundProducts = false;
     try {
-      const srvRes = await fetch('/api/products');
-      if (srvRes.ok) {
-        const srvData = await srvRes.json();
-        if (Array.isArray(srvData?.products) && srvData.products.length > 0) {
-          setProducts(srvData.products);
-          foundProducts = true;
-          setLoading(false);
-        }
-      }
-    } catch (srvErr) {
-      console.warn("Server products fetch note:", srvErr);
-    }
+      // 1. Direct Supabase Cloud PostgreSQL Query
+      const { data: supaProducts, error: supaErr } = await supabase
+        .from('products')
+        .select('*')
+        .order('created_at', { ascending: false });
 
-    // 2. Supabase Cloud Database Fetch (if server was empty or offline)
-    if (!foundProducts) {
+      if (supaErr) {
+        console.error("[AdminProducts] Supabase products fetch error:", supaErr);
+      } else if (Array.isArray(supaProducts)) {
+        const mappedProducts: Product[] = supaProducts.map((p: any) => ({
+          id: p.id,
+          name: p.name,
+          price: Number(p.price) || 0,
+          originalPrice: p.original_price ? Number(p.original_price) : undefined,
+          costPrice: p.cost_price ? Number(p.cost_price) : undefined,
+          discount: p.discount_percentage ? Number(p.discount_percentage) : undefined,
+          category: p.category || '',
+          subcategory: p.subcategory || '',
+          description: p.description || '',
+          image: p.image || (p.images && p.images[0]) || '',
+          images: Array.isArray(p.images) ? p.images : (p.image ? [p.image] : []),
+          sizes: Array.isArray(p.sizes) ? p.sizes : [],
+          colors: Array.isArray(p.colors) ? p.colors : [],
+          sizeOptions: Array.isArray(p.size_options) ? p.size_options : [],
+          colorOptions: Array.isArray(p.color_options) ? p.color_options : [],
+          colorImageMap: p.color_image_map || {},
+          sku: p.sku || '',
+          stockQuantity: Number(p.stock_quantity) || 10,
+          inStock: p.in_stock !== false,
+          rating: Number(p.rating) || 5,
+          reviewsCount: Number(p.reviews_count) || 0,
+          isFeatured: Boolean(p.is_featured),
+          isFlashSale: Boolean(p.is_flash_sale),
+          isNew: Boolean(p.is_new),
+          isBestSeller: Boolean(p.is_best_seller),
+          isMostLoved: Boolean(p.is_most_loved),
+          dailyDrop: Boolean(p.daily_drop),
+          videoUrl: p.video_url || '',
+          status: p.status || 'published',
+          createdAt: p.created_at ? new Date(p.created_at) : new Date(),
+        }));
+
+        setProducts(mappedProducts);
+        setLoading(false);
+        return;
+      }
+
+      // 2. Server API fallback if Supabase direct had network exception
       try {
-        const { data: supaProducts, error: supaErr } = await supabase
-          .from('products')
-          .select('*')
-          .order('created_at', { ascending: false });
-
-        if (!supaErr && Array.isArray(supaProducts) && supaProducts.length > 0) {
-          const mappedProducts: Product[] = supaProducts.map((p: any) => ({
-            id: p.id,
-            name: p.name,
-            price: Number(p.price) || 0,
-            originalPrice: p.original_price ? Number(p.original_price) : undefined,
-            costPrice: p.cost_price ? Number(p.cost_price) : undefined,
-            discount: p.discount_percentage ? Number(p.discount_percentage) : undefined,
-            category: p.category || '',
-            subcategory: p.subcategory || '',
-            description: p.description || '',
-            image: p.image || (p.images && p.images[0]) || '',
-            images: Array.isArray(p.images) ? p.images : [],
-            sizes: Array.isArray(p.sizes) ? p.sizes : [],
-            colors: Array.isArray(p.colors) ? p.colors : [],
-            sizeOptions: Array.isArray(p.size_options) ? p.size_options : [],
-            colorOptions: Array.isArray(p.color_options) ? p.color_options : [],
-            colorImageMap: p.color_image_map || {},
-            sku: p.sku || '',
-            stockQuantity: Number(p.stock_quantity) || 10,
-            inStock: p.in_stock !== false,
-            rating: Number(p.rating) || 5,
-            reviewsCount: Number(p.reviews_count) || 0,
-            isFeatured: Boolean(p.is_featured),
-            isFlashSale: Boolean(p.is_flash_sale),
-            isNew: Boolean(p.is_new),
-            isBestSeller: Boolean(p.is_best_seller),
-            isMostLoved: Boolean(p.is_most_loved),
-            dailyDrop: Boolean(p.daily_drop),
-            videoUrl: p.video_url || '',
-            status: p.status || 'published',
-            createdAt: p.created_at ? new Date(p.created_at) : new Date(),
-          }));
-
-          setProducts(mappedProducts);
-          foundProducts = true;
-          setLoading(false);
-
-          // Sync to server disk
-          fetch('/api/products/batch-sync', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ products: mappedProducts })
-          }).catch(() => {});
+        const srvRes = await fetch('/api/products');
+        if (srvRes.ok) {
+          const srvData = await srvRes.json();
+          if (Array.isArray(srvData?.products)) {
+            setProducts(srvData.products);
+            setLoading(false);
+            return;
+          }
         }
-      } catch (supaErr) {
-        console.warn("Supabase products fetch note:", supaErr);
+      } catch (srvErr) {
+        console.warn("[AdminProducts] Server products fallback note:", srvErr);
       }
-    }
 
-    if (!foundProducts) {
       setProducts([]);
+    } catch (err) {
+      console.error("[AdminProducts] Unexpected fetch error:", err);
+      setProducts([]);
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   }, []);
 
   useEffect(() => {
@@ -208,20 +200,21 @@ export default function AdminProducts() {
 
   const handleDelete = useCallback(async (id: string, name: string) => {
     if (window.confirm(`Are you sure you want to delete "${name}"?`)) {
-      setProducts(prev => prev.filter(p => p.id !== id));
-      removeProductLocally(id);
+      // 1. Delete from Supabase PostgreSQL
+      const { error: deleteErr } = await supabase
+        .from('products')
+        .delete()
+        .eq('id', id);
 
-      // Delete from server disk
-      try {
-        await fetch(`/api/products/${id}`, { method: 'DELETE' });
-      } catch (e) {
-        console.warn("Server product delete note:", e);
+      if (deleteErr) {
+        console.error("[AdminProducts] Delete failed on Supabase:", deleteErr);
+        alert(`Failed to delete product: ${deleteErr.message}`);
+        return;
       }
 
-      // Delete from Supabase
-      try {
-        await supabase.from('products').delete().eq('id', id);
-      } catch (e) {}
+      // 2. Update local state upon successful deletion
+      setProducts(prev => prev.filter(p => p.id !== id));
+      removeProductLocally(id);
     }
   }, []);
 

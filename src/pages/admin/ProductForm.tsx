@@ -111,38 +111,14 @@ export default function ProductForm() {
     const fetchProduct = async () => {
       if (!id) return;
       try {
-        // 1. Try server disk API first
-        try {
-          const srvRes = await fetch(`/api/products/${encodeURIComponent(id)}`);
-          if (srvRes.ok) {
-            const srvData = await srvRes.json();
-            if (srvData?.product) {
-              const pData = srvData.product;
-              setFormData({
-                ...pData,
-                images: pData.images || (pData.image ? [pData.image] : []),
-                sizeOptions: pData.sizeOptions || [],
-                colorOptions: pData.colorOptions || [],
-                specifications: pData.specifications || []
-              });
-              if (pData.colorImageMap) setColorImageMap(pData.colorImageMap);
-              setInitialProductPrice(Number(pData.price || 0));
-              setFetching(false);
-              return;
-            }
-          }
-        } catch (srvErr) {
-          console.warn("Server single product fetch notice:", srvErr);
-        }
-
-        // 2. Fallback to Supabase
+        // 1. Direct Supabase Database Query (Primary Source of Truth)
         const { data: supaDoc, error: supaErr } = await supabase
           .from('products')
           .select('*')
           .eq('id', id)
           .maybeSingle();
           
-        if (supaDoc) {
+        if (!supaErr && supaDoc) {
           const pData = {
             id: supaDoc.id,
             name: supaDoc.name,
@@ -154,7 +130,7 @@ export default function ProductForm() {
             subcategory: supaDoc.subcategory || '',
             description: supaDoc.description || '',
             image: supaDoc.image || (supaDoc.images && supaDoc.images[0]) || '',
-            images: Array.isArray(supaDoc.images) ? supaDoc.images : [],
+            images: Array.isArray(supaDoc.images) ? supaDoc.images : (supaDoc.image ? [supaDoc.image] : []),
             sizes: Array.isArray(supaDoc.sizes) ? supaDoc.sizes : [],
             colors: Array.isArray(supaDoc.colors) ? supaDoc.colors : [],
             sizeOptions: Array.isArray(supaDoc.size_options) ? supaDoc.size_options : [],
@@ -194,6 +170,31 @@ export default function ProductForm() {
             setColorImageMap(pData.colorImageMap);
           }
           setInitialProductPrice(Number(pData.price || 0));
+          return;
+        } else if (supaErr) {
+          console.warn("[ProductForm] Supabase single product query note:", supaErr);
+        }
+
+        // 2. Server API fallback
+        try {
+          const srvRes = await fetch(`/api/products/${encodeURIComponent(id)}`);
+          if (srvRes.ok) {
+            const srvData = await srvRes.json();
+            if (srvData?.product) {
+              const pData = srvData.product;
+              setFormData({
+                ...pData,
+                images: pData.images || (pData.image ? [pData.image] : []),
+                sizeOptions: pData.sizeOptions || [],
+                colorOptions: pData.colorOptions || [],
+                specifications: pData.specifications || []
+              });
+              if (pData.colorImageMap) setColorImageMap(pData.colorImageMap);
+              setInitialProductPrice(Number(pData.price || 0));
+            }
+          }
+        } catch (srvErr) {
+          console.warn("[ProductForm] Server fallback fetch notice:", srvErr);
         }
       } catch (error) {
         console.error("Error fetching product", error);
@@ -561,77 +562,53 @@ export default function ProductForm() {
         createdAt: payload.createdAt ? new Date(payload.createdAt) : new Date()
       };
 
-      // Instantly sync product locally in memory and cache so UI reacts with 0ms delay
+      // 1. Primary Verified Save directly to Supabase Database
+      const supabasePayload = {
+        id: targetId,
+        name: payload.name,
+        price: Number(payload.price) || 0,
+        original_price: payload.originalPrice ? Number(payload.originalPrice) : null,
+        cost_price: payload.costPrice ? Number(payload.costPrice) : null,
+        discount_percentage: payload.discount ? Number(payload.discount) : null,
+        category: payload.category || '',
+        subcategory: payload.subcategory || '',
+        description: payload.description || '',
+        image: payload.images?.[0] || payload.image || '',
+        images: payload.images || [],
+        sizes: payload.sizes || [],
+        colors: payload.colors || [],
+        size_options: payload.sizeOptions || [],
+        color_options: payload.colorOptions || [],
+        color_image_map: payload.colorImageMap || {},
+        sku: payload.sku || '',
+        stock_quantity: Number(payload.stockQuantity) || 10,
+        in_stock: payload.inStock !== false,
+        rating: Number(payload.rating) || 5,
+        reviews_count: Number(payload.reviewsCount) || 0,
+        is_featured: Boolean(payload.isFeatured),
+        is_flash_sale: Boolean(payload.isFlashSale),
+        is_new: Boolean(payload.isNew),
+        is_best_seller: Boolean(payload.isBestSeller),
+        is_most_loved: Boolean(payload.isMostLoved),
+        daily_drop: Boolean(payload.dailyDrop),
+        video_url: payload.videoUrl || '',
+        status: payload.status || 'published',
+        specifications: payload.specifications || [],
+        created_at: payload.createdAt ? new Date(payload.createdAt).toISOString() : new Date().toISOString(),
+        updated_at: new Date().toISOString()
+      };
+
+      const { error: supaError } = await supabase
+        .from('products')
+        .upsert(supabasePayload);
+
+      if (supaError) {
+        console.error("[Product Save] Supabase Error:", supaError);
+        throw new Error(supaError.message || `Database error (${supaError.code || 'UNKNOWN'})`);
+      }
+
+      // 2. Instantly sync product locally in memory and cache so UI reacts with 0ms delay
       syncProductLocally(finalProduct);
-
-      // 1. Primary Zero-Quota Save directly to Server Permanent Disk
-      let serverSaved = false;
-      try {
-        const srvRes = await fetch('/api/products/save', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(finalProduct)
-        });
-        if (srvRes.ok) {
-          serverSaved = true;
-        }
-      } catch (srvErr) {
-        console.warn("Server product save notice:", srvErr);
-      }
-
-      // 2. Supabase Cloud Database Sync (Zero Quota, Permanent & Reliable)
-      try {
-        await supabase.from('products').upsert({
-          id: targetId,
-          name: payload.name,
-          price: Number(payload.price) || 0,
-          original_price: payload.originalPrice ? Number(payload.originalPrice) : null,
-          cost_price: payload.costPrice ? Number(payload.costPrice) : null,
-          discount_percentage: payload.discount ? Number(payload.discount) : null,
-          category: payload.category || '',
-          subcategory: payload.subcategory || '',
-          description: payload.description || '',
-          image: payload.images?.[0] || payload.image || '',
-          images: payload.images || [],
-          sizes: payload.sizes || [],
-          colors: payload.colors || [],
-          size_options: payload.sizeOptions || [],
-          color_options: payload.colorOptions || [],
-          color_image_map: payload.colorImageMap || {},
-          sku: payload.sku || '',
-          stock_quantity: Number(payload.stockQuantity) || 10,
-          in_stock: payload.inStock !== false,
-          rating: Number(payload.rating) || 5,
-          reviews_count: Number(payload.reviewsCount) || 0,
-          is_featured: Boolean(payload.isFeatured),
-          is_flash_sale: Boolean(payload.isFlashSale),
-          is_new: Boolean(payload.isNew),
-          is_best_seller: Boolean(payload.isBestSeller),
-          is_most_loved: Boolean(payload.isMostLoved),
-          daily_drop: Boolean(payload.dailyDrop),
-          video_url: payload.videoUrl || '',
-          status: payload.status || 'published',
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString()
-        });
-      } catch (supaErr) {
-        console.warn("Supabase product sync notice:", supaErr);
-      }
-
-      // Sync Supabase price alerts if needed
-      try {
-        if (isEditing && id) {
-          const newPriceNum = Number(payload.price || 0);
-          if (initialProductPrice !== null && newPriceNum < initialProductPrice && newPriceNum > 0) {
-            const discountAmt = initialProductPrice - newPriceNum;
-            const dropPercentage = Math.round((discountAmt / initialProductPrice) * 100);
-            
-            // NOTE: Add Supabase notification logic here if needed later
-          }
-        }
-      } catch (notifErr) {
-        console.warn("Could not dispatch price alert notifications:", notifErr);
-      }
 
       navigate('/admin/products');
     } catch (error: any) {

@@ -4,21 +4,19 @@ import fs from "fs";
 import { createServer as createViteServer } from "vite";
 import Stripe from "stripe";
 import webpush from "web-push";
-import { initializeApp, getApps } from "firebase-admin/app";
-import { getAuth } from "firebase-admin/auth";
-import { getFirestore } from "firebase-admin/firestore";
-import { getMessaging } from "firebase-admin/messaging";
 import { GoogleGenAI } from "@google/genai";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 
-const SUPABASE_URL = process.env.SUPABASE_URL || "https://ijopjjhqznggyiwzgoce.supabase.co";
-const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "sb_secret_zsPYaZY-18p4c4Pm_BIFMg_mSZ_hdYP";
+const SUPABASE_URL = process.env.SUPABASE_URL || "https://raqjssulymtgbeywdbjo.supabase.co";
+const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJhcWpzc3VseW10Z2JleXdkYmpvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzkxMDA1MTIsImV4cCI6MjA5NDY3NjUxMn0.mnEwOHMM0vRjg54dvX5LIX56lshaRbiPUNVMPrTp4xo";
+const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 
 let supabaseServer: any = null;
 function getSupabaseServer() {
   if (!supabaseServer) {
     try {
-      supabaseServer = createSupabaseClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+      const keyToUse = SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY;
+      supabaseServer = createSupabaseClient(SUPABASE_URL, keyToUse, {
         auth: { persistSession: false, autoRefreshToken: false }
       });
     } catch (e) {
@@ -40,16 +38,6 @@ try {
   console.log("[WebPush] VAPID details configured successfully.");
 } catch (vErr) {
   console.warn("[WebPush] VAPID setup note:", vErr);
-}
-
-if (!getApps().length) {
-  try {
-    initializeApp({
-      projectId: process.env.FIREBASE_PROJECT_ID || "lofty-theme-0nn32"
-    });
-  } catch (e) {
-    console.warn("Firebase Admin initializeApp note:", e);
-  }
 }
 
 const app = express();
@@ -379,17 +367,6 @@ function parseGrokError(err: any): { code: string; status: number; message: stri
   }
 
   return { code, status, message: msg, resolution };
-}
-
-// Initialize Firebase Admin (Only if not already initialized)
-if (!getApps().length) {
-  try {
-    initializeApp({
-      projectId: process.env.FIREBASE_PROJECT_ID || "ai-studio-52c30446-74a2-476d-a811-4a823b07db28"
-    });
-  } catch (error) {
-    console.error("Firebase Admin initialization error:", error);
-  }
 }
 
 // -------------------------------------------------------------
@@ -861,17 +838,7 @@ app.post("/api/create-checkout-session", async (req, res) => {
   }
 });
 
-app.post("/api/make-admin", async (req, res) => {
-  try {
-    const { uid } = req.body;
-    await getAuth().setCustomUserClaims(uid, { admin: true });
-    res.json({ success: true, message: `User ${uid} is now an admin` });
-  } catch (error: any) {
-    res.status(500).json({ error: error.message });
-  }
-});
-
-// In-memory & Persistent Push Subscriptions Store (Guarantees background push delivery even without Firestore Admin IAM keys)
+// In-memory & Persistent Push Subscriptions Store (Guarantees background push delivery via W3C WebPush)
 interface PushSubRecord {
   token: string;
   role: string;
@@ -909,23 +876,7 @@ app.post("/api/push/subscribe", async (req, res) => {
       updatedAt: Date.now()
     });
 
-    console.log(`[WebPush] Subscription registered in Server Memory: ${key} (${effectiveRole}, ${effectiveEmail || 'no-email'}), Total active in memory: ${activePushSubscriptions.size}`);
-
-    // Also attempt Firestore Admin write (if available)
-    try {
-      const db = getFirestore();
-      await db.collection("fcm_tokens").doc(key).set({
-        token: key,
-        role: effectiveRole,
-        userId: userId || "anonymous",
-        email: effectiveEmail,
-        userEmail: effectiveEmail,
-        subscription: subscription || null,
-        updatedAt: new Date()
-      }, { merge: true });
-    } catch (fsErr) {
-      // Memory store is already safely populated
-    }
+    console.log(`[WebPush] Subscription registered: ${key} (${effectiveRole}, ${effectiveEmail || 'no-email'}), Total active: ${activePushSubscriptions.size}`);
 
     res.json({ success: true, message: "Subscription registered", totalSubscribers: activePushSubscriptions.size });
   } catch (error: any) {
@@ -934,7 +885,7 @@ app.post("/api/push/subscribe", async (req, res) => {
   }
 });
 
-// Admin New Order Native Push Notification Endpoint (WebPush & FCM Dual Multicast)
+// Admin New Order Native Push Notification Endpoint (WebPush Protocol)
 app.post("/api/notifications/push-admin-order", async (req, res) => {
   try {
     const { orderId, customerName, phone, total, district } = req.body;
@@ -943,11 +894,10 @@ app.post("/api/notifications/push-admin-order", async (req, res) => {
 
     console.log(`[Push Admin Order] Triggered for order ${orderId} by ${customerName} (${formattedTotal})`);
 
-    const adminTokens: string[] = [];
     const adminSubscriptions: any[] = [];
     const seenEndpoints = new Set<string>();
 
-    // 1. Gather all in-memory admin subscriptions (Fast, zero permission errors)
+    // Gather all admin subscriptions
     activePushSubscriptions.forEach((subRecord) => {
       const role = (subRecord.role || '').toLowerCase();
       const email = (subRecord.email || '').toLowerCase();
@@ -957,50 +907,16 @@ app.post("/api/notifications/push-admin-order", async (req, res) => {
         role === 'superadmin' ||
         email.includes('karim') || 
         email.includes('admin') ||
-        activePushSubscriptions.size <= 3 // In development, ensure primary test device receives it
+        activePushSubscriptions.size <= 3
       ) {
         if (subRecord.subscription && subRecord.subscription.endpoint && !seenEndpoints.has(subRecord.subscription.endpoint)) {
           seenEndpoints.add(subRecord.subscription.endpoint);
           adminSubscriptions.push(subRecord.subscription);
         }
-        if (subRecord.token && subRecord.token.length > 20 && !adminTokens.includes(subRecord.token)) {
-          adminTokens.push(subRecord.token);
-        }
       }
     });
 
-    // 2. Fetch all admin tokens and subscriptions from Firestore fcm_tokens collection (if accessible)
-    try {
-      const db = getFirestore();
-      const tokensSnap = await db.collection('fcm_tokens').get();
-      
-      tokensSnap.forEach((docSnap) => {
-        const d = docSnap.data();
-        const role = (d.role || '').toLowerCase();
-        const email = (d.userEmail || d.email || '').toLowerCase();
-        
-        if (
-          role === 'admin' || 
-          role === 'seller' || 
-          role === 'superadmin' ||
-          email.includes('karim') || 
-          email.includes('admin')
-        ) {
-          if (d.subscription && d.subscription.endpoint && !seenEndpoints.has(d.subscription.endpoint)) {
-            seenEndpoints.add(d.subscription.endpoint);
-            adminSubscriptions.push(d.subscription);
-          }
-          const token = d.token || docSnap.id;
-          if (token && typeof token === 'string' && token.length > 20 && !adminTokens.includes(token)) {
-            adminTokens.push(token);
-          }
-        }
-      });
-    } catch (fsReadErr) {
-      console.info('[Push Admin Order] Firestore read note (using in-memory subscriptions):', adminSubscriptions.length);
-    }
-
-    console.log(`[Push Admin Order] Found ${adminTokens.length} token(s), ${adminSubscriptions.length} WebPush subscription(s) for Admins.`);
+    console.log(`[Push Admin Order] Found ${adminSubscriptions.length} WebPush subscription(s) for Admins.`);
 
     const webPushPayload = JSON.stringify({
       title: `🛍️ নতুন অর্ডার - ${formattedTotal}`,
@@ -1014,7 +930,6 @@ app.post("/api/notifications/push-admin-order", async (req, res) => {
     });
 
     let webPushDelivered = 0;
-    // 1. Deliver directly through W3C WebPush Protocol (Works in background even when browser/tab is closed!)
     await Promise.allSettled(
       adminSubscriptions.map(async (sub) => {
         try {
@@ -1024,82 +939,17 @@ app.post("/api/notifications/push-admin-order", async (req, res) => {
           });
           webPushDelivered++;
         } catch (subErr: any) {
-          console.warn('[Push Admin Order] WebPush delivery note for endpoint:', subErr?.statusCode || subErr?.message);
+          console.warn('[Push Admin Order] WebPush delivery note:', subErr?.statusCode || subErr?.message);
         }
       })
     );
 
-    // 2. Companion FCM Multicast delivery if Firebase Admin is available
-    let fcmDelivered = 0;
-    if (adminTokens.length > 0) {
-      try {
-        const messaging = getMessaging();
-        const payload = {
-          tokens: adminTokens,
-          notification: {
-            title: `🛍️ নতুন অর্ডার - ${formattedTotal}`,
-            body: `${customerName || 'কাস্টমার'} (${phone || 'N/A'})${displayDistrict}\nঅর্ডার #${(orderId || '').slice(-6).toUpperCase()}`,
-          },
-          data: {
-            title: `🛍️ নতুন অর্ডার - ${formattedTotal}`,
-            body: `${customerName || 'কাস্টমার'} (${phone || 'N/A'})${displayDistrict}`,
-            url: '/admin/orders',
-            orderId: String(orderId || ''),
-            customerName: String(customerName || ''),
-            phone: String(phone || ''),
-            total: String(total || 0),
-            targetRole: 'admin',
-            tag: 'order_' + String(orderId || Date.now())
-          },
-          webpush: {
-            headers: {
-              Urgency: "high",
-              TTL: "86400"
-            },
-            notification: {
-              title: `🛍️ নতুন অর্ডার - ${formattedTotal}`,
-              body: `${customerName || 'কাস্টমার'} (${phone || 'N/A'})${displayDistrict}`,
-              icon: '/pwa-192x192.png',
-              badge: '/favicon-32x32.png',
-              vibrate: [350, 120, 350, 120, 350],
-              requireInteraction: true,
-              tag: 'order_' + String(orderId || Date.now()),
-              data: {
-                url: '/admin/orders',
-                orderId: String(orderId || '')
-              }
-            },
-            fcmOptions: {
-              link: '/admin/orders'
-            }
-          },
-          android: {
-            priority: "high" as const,
-            notification: {
-              title: `🛍️ নতুন অর্ডার - ${formattedTotal}`,
-              body: `${customerName || 'কাস্টমার'} (${phone || 'N/A'})${displayDistrict}`,
-              sound: "default",
-              defaultVibrateTimings: true,
-              defaultSound: true,
-              tag: 'order_' + String(orderId || Date.now())
-            }
-          }
-        };
-
-        const response = await messaging.sendEachForMulticast(payload);
-        fcmDelivered = response.successCount;
-      } catch (fcmErr: any) {
-        console.warn("[Push Admin Order] FCM send note:", fcmErr?.message || fcmErr);
-      }
-    }
-
-    console.log(`[Push Admin Order] Delivered: ${webPushDelivered} via WebPush, ${fcmDelivered} via FCM.`);
+    console.log(`[Push Admin Order] Delivered: ${webPushDelivered} via WebPush.`);
 
     return res.json({
       success: true,
       webPushDelivered,
-      fcmDelivered,
-      totalAdmins: adminTokens.length + adminSubscriptions.length
+      totalAdmins: adminSubscriptions.length
     });
   } catch (error: any) {
     console.error("Push admin order error:", error);
@@ -1115,11 +965,9 @@ app.post("/api/notifications/broadcast", async (req, res) => {
       return res.status(400).json({ success: false, message: "Title and body are required." });
     }
 
-    const targetTokens: string[] = [];
     const targetSubscriptions: any[] = [];
     const seenEndpoints = new Set<string>();
 
-    // 1. Gather from Server memory subscriptions
     activePushSubscriptions.forEach((subRecord) => {
       const role = (subRecord.role || 'customer').toLowerCase();
       let match = false;
@@ -1136,44 +984,8 @@ app.post("/api/notifications/broadcast", async (req, res) => {
           seenEndpoints.add(subRecord.subscription.endpoint);
           targetSubscriptions.push(subRecord.subscription);
         }
-        if (subRecord.token && subRecord.token.length > 20 && !targetTokens.includes(subRecord.token)) {
-          targetTokens.push(subRecord.token);
-        }
       }
     });
-
-    // 2. Fetch from Firestore (if accessible)
-    try {
-      const db = getFirestore();
-      const tokensSnap = await db.collection('fcm_tokens').get();
-
-      tokensSnap.forEach((docSnap) => {
-        const d = docSnap.data();
-        const role = (d.role || 'customer').toLowerCase();
-        const token = d.token || docSnap.id;
-
-        let match = false;
-        if (target === 'admins') {
-          if (role === 'admin' || role === 'seller' || role === 'superadmin') match = true;
-        } else if (target === 'customers') {
-          if (role !== 'admin' && role !== 'seller' && role !== 'superadmin') match = true;
-        } else {
-          match = true;
-        }
-
-        if (match) {
-          if (d.subscription && d.subscription.endpoint && !seenEndpoints.has(d.subscription.endpoint)) {
-            seenEndpoints.add(d.subscription.endpoint);
-            targetSubscriptions.push(d.subscription);
-          }
-          if (token && typeof token === 'string' && token.length > 20 && !targetTokens.includes(token)) {
-            targetTokens.push(token);
-          }
-        }
-      });
-    } catch (fsErr) {
-      console.info('[Broadcast Push] Using memory store subscribers count:', targetSubscriptions.length);
-    }
 
     const webPushPayload = JSON.stringify({
       title: title,
@@ -1200,71 +1012,11 @@ app.post("/api/notifications/broadcast", async (req, res) => {
       })
     );
 
-    let fcmDelivered = 0;
-    if (targetTokens.length > 0) {
-      try {
-        const messaging = getMessaging();
-        const payload = {
-          tokens: targetTokens,
-          notification: {
-            title: title,
-            body: body,
-            imageUrl: imageUrl || undefined
-          },
-          data: {
-            title: String(title),
-            body: String(body),
-            url: url || '/shop',
-            targetRole: target || 'all',
-            tag: 'campaign_' + Date.now()
-          },
-          webpush: {
-            headers: { 
-              Urgency: "high",
-              TTL: "86400"
-            },
-            notification: {
-              title: title,
-              body: body,
-              icon: imageUrl || '/pwa-192x192.png',
-              badge: '/favicon-32x32.png',
-              vibrate: [300, 100, 300],
-              requireInteraction: true,
-              tag: 'campaign_' + Date.now(),
-              data: {
-                url: url || '/shop'
-              }
-            },
-            fcmOptions: {
-              link: url || '/shop'
-            }
-          },
-          android: {
-            priority: "high" as const,
-            notification: {
-              title: title,
-              body: body,
-              sound: "default",
-              defaultVibrateTimings: true,
-              defaultSound: true,
-              tag: 'campaign_' + Date.now()
-            }
-          }
-        };
-
-        const response = await messaging.sendEachForMulticast(payload);
-        fcmDelivered = response.successCount;
-      } catch (fcmErr: any) {
-        console.warn("[Broadcast Push] FCM send note:", fcmErr?.message || fcmErr);
-      }
-    }
-
     return res.json({
       success: true,
-      delivered: webPushDelivered + fcmDelivered,
+      delivered: webPushDelivered,
       webPushDelivered,
-      fcmDelivered,
-      total: targetTokens.length + targetSubscriptions.length
+      total: targetSubscriptions.length
     });
   } catch (error: any) {
     console.error("Broadcast push error:", error);
@@ -1506,10 +1258,9 @@ app.get("/api/admin/diagnostics", async (req, res) => {
       message: isKeyConfigured ? "Connected with Grok" : "GROK_API_KEY not configured",
       resolution: null as string | null
     },
-    firebase: {
-      adminInitialized: getApps().length > 0,
-      projectId: process.env.FIREBASE_PROJECT_ID || "ai-studio-52c30446-74a2-476d-a811-4a823b07db28",
-      status: getApps().length > 0 ? "ready" : "not_initialized"
+    supabase: {
+      url: SUPABASE_URL,
+      status: "ready"
     },
     logs: systemLogs.slice(0, 60)
   };
@@ -2257,9 +2008,55 @@ app.post("/api/site-settings/restore-logo", (req, res) => {
 });
 
 // =============================================================
-// UNIFIED ZERO-FAILURE IMAGE / ASSET UPLOAD ENDPOINT
-// Uploads products, logos, banners, category photos directly to static server storage
+// SUPABASE STORAGE ASSET UPLOAD ENDPOINT
+// Uploads products, logos, banners, category photos to Supabase Storage
 // =============================================================
+app.post("/api/storage/upload", async (req, res) => {
+  try {
+    const { dataUrl, bucket = "website-assets", folder = "products", filename, contentType = "image/jpeg" } = req.body || {};
+    if (!dataUrl || typeof dataUrl !== "string") {
+      return res.status(400).json({ success: false, message: "Valid dataUrl is required." });
+    }
+
+    const matches = dataUrl.match(/^data:([A-Za-z-+\/]+);base64,(.+)$/);
+    if (!matches || !matches[2]) {
+      return res.status(400).json({ success: false, message: "Invalid base64 image data." });
+    }
+
+    const buffer = Buffer.from(matches[2], 'base64');
+    const safeFolder = folder.replace(/^\/+|\/+$/g, '') || 'products';
+    const safeFilename = filename || `${Date.now()}_${Math.random().toString(36).substring(2, 8)}.jpg`;
+    const filePath = `${safeFolder}/${safeFilename}`;
+
+    const supa = getSupabaseServer();
+    if (supa) {
+      const { data: uploadData, error: uploadError } = await supa.storage
+        .from(bucket)
+        .upload(filePath, buffer, {
+          contentType,
+          cacheControl: '31536000',
+          upsert: true
+        });
+
+      if (!uploadError) {
+        const { data: { publicUrl } } = supa.storage.from(bucket).getPublicUrl(filePath);
+        return res.json({ success: true, url: publicUrl, publicUrl });
+      }
+      console.warn("[Server Storage] Supabase bucket upload note:", uploadError.message);
+    }
+
+    // Fallback: save to public/uploads
+    const localDir = path.join(process.cwd(), "public", "uploads", safeFolder);
+    if (!fs.existsSync(localDir)) fs.mkdirSync(localDir, { recursive: true });
+    fs.writeFileSync(path.join(localDir, safeFilename), buffer);
+    const localUrl = `/uploads/${safeFolder}/${safeFilename}`;
+    return res.json({ success: true, url: localUrl, publicUrl: localUrl });
+  } catch (err: any) {
+    console.error("[Storage Upload] Exception:", err);
+    res.status(500).json({ success: false, message: err?.message || "Storage upload failed" });
+  }
+});
+
 app.post("/api/upload", (req, res) => {
   try {
     const { dataUrl, fileData, folder = "products", filename, contentType } = req.body || {};
@@ -2291,7 +2088,6 @@ app.post("/api/upload", (req, res) => {
       else if (ext.includes("gif")) ext = "gif";
       buffer = Buffer.from(match[2], "base64");
     } else {
-      // Treat as raw base64
       buffer = Buffer.from(rawData, "base64");
       if (contentType) {
         if (contentType.includes("png")) ext = "png";
