@@ -166,28 +166,10 @@ export default function AdminProducts() {
         }));
 
         setProducts(mappedProducts);
-        setLoading(false);
-        return;
       }
-
-      // 2. Server API fallback if Supabase direct had network exception
-      try {
-        const srvRes = await fetch('/api/products');
-        if (srvRes.ok) {
-          const srvData = await srvRes.json();
-          if (Array.isArray(srvData?.products)) {
-            setProducts(srvData.products);
-            setLoading(false);
-            return;
-          }
-        }
-      } catch (srvErr) {
-        console.warn("[AdminProducts] Server products fallback note:", srvErr);
-      }
-
-      setProducts([]);
-    } catch (err) {
+    } catch (err: any) {
       console.error("[AdminProducts] Unexpected fetch error:", err);
+      alert(`Database query failed: ${err.message || 'Unknown error'}`);
       setProducts([]);
     } finally {
       setLoading(false);

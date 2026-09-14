@@ -131,33 +131,7 @@ export async function fetchSingleProduct(id: string): Promise<Product | null> {
   const cached = getCachedProductById(id);
   if (cached) return cached;
 
-  // 2. Direct Server Single Product API (/api/products/:id)
-  try {
-    const res = await fetch(`/api/products/${encodeURIComponent(id)}`);
-    const contentType = res.headers.get('content-type') || '';
-    if (res.ok && contentType.includes('application/json')) {
-      const data = await res.json();
-      if (data?.success && data?.product && isRealUploadedProduct(data.product)) {
-        const prod: Product = {
-          ...data.product,
-          createdAt: data.product.createdAt ? new Date(data.product.createdAt) : new Date(),
-        };
-        // Update in-memory cache
-        if (inMemoryProducts) {
-          const idx = inMemoryProducts.findIndex(p => p.id === id);
-          if (idx !== -1) inMemoryProducts[idx] = prod;
-          else inMemoryProducts.unshift(prod);
-        } else {
-          inMemoryProducts = [prod];
-        }
-        return prod;
-      }
-    }
-  } catch (e) {
-    console.warn("[usePublishedProducts] Server single product check notice:", e);
-  }
-
-  // 3. Supabase Single Product Doc Fetch (Fast, Quota-Proof PostgreSQL)
+  // 2. Supabase Single Product Doc Fetch (Fast, Quota-Proof PostgreSQL)
   try {
     const { data: supaDoc, error: supaErr } = await supabase
       .from('products')
@@ -211,26 +185,7 @@ export async function fetchSingleProduct(id: string): Promise<Product | null> {
     console.warn("[usePublishedProducts] Supabase single product fetch note:", supaErr);
   }
 
-  // 4. Server All Products fallback (/api/products)
-  try {
-    const allRes = await fetch('/api/products');
-    const contentType = allRes.headers.get('content-type') || '';
-    if (allRes.ok && contentType.includes('application/json')) {
-      const allData = await allRes.json();
-      if (Array.isArray(allData?.products)) {
-        const match = allData.products.find((p: any) => p.id === id);
-        if (match && isRealUploadedProduct(match)) {
-          const prod: Product = {
-            ...match,
-            createdAt: match.createdAt ? new Date(match.createdAt) : new Date(),
-          };
-          return prod;
-        }
-      }
-    }
-  } catch (e) {}
-
-  // 5. Bundled fallback
+  // 3. Bundled fallback
   if (BUNDLED_PUBLISHED_PRODUCTS && BUNDLED_PUBLISHED_PRODUCTS.length > 0) {
     const match = BUNDLED_PUBLISHED_PRODUCTS.find(p => p.id === id);
     if (match && isRealUploadedProduct(match)) {
@@ -246,7 +201,6 @@ export async function fetchSingleProduct(id: string): Promise<Product | null> {
 
 // Core network fetch: Queries Supabase Cloud Database for authentic uploaded products
 async function executeFetch(): Promise<Product[]> {
-  // 1. Primary Supabase Cloud Database Fetch (Direct & Real-time)
   try {
     const { data: supaProducts, error: supaErr } = await supabase
       .from('products')
@@ -257,7 +211,10 @@ async function executeFetch(): Promise<Product[]> {
 
     if (supaErr) {
       console.error("[usePublishedProducts] Supabase fetch error:", supaErr.message || supaErr);
-    } else if (Array.isArray(supaProducts) && supaProducts.length > 0) {
+      throw new Error(supaErr.message || "Database query failed");
+    }
+
+    if (Array.isArray(supaProducts)) {
       const list: Product[] = supaProducts
         .filter(isRealUploadedProduct)
         .map((p: any) => ({
@@ -293,60 +250,18 @@ async function executeFetch(): Promise<Product[]> {
           createdAt: p.created_at ? new Date(p.created_at) : new Date(),
         }));
 
-      if (list.length > 0) {
-        inMemoryProducts = list;
-        lastFetchTimestamp = Date.now();
-        saveToLocalStorage(list);
-        notifyListeners(list);
-        return list;
-      }
+      inMemoryProducts = list;
+      lastFetchTimestamp = Date.now();
+      saveToLocalStorage(list);
+      notifyListeners(list);
+      return list;
     }
-  } catch (supaErr) {
-    console.error("[usePublishedProducts] Supabase exception:", supaErr);
-  }
 
-  // 2. Server API fallback
-  try {
-    const srvRes = await fetch('/api/products');
-    const contentType = srvRes.headers.get('content-type') || '';
-    if (srvRes.ok && contentType.includes('application/json')) {
-      const srvData = await srvRes.json();
-      if (Array.isArray(srvData?.products)) {
-        const srvList: Product[] = srvData.products
-          .filter(isRealUploadedProduct)
-          .map((p: any) => ({
-            ...p,
-            createdAt: p.createdAt ? new Date(p.createdAt) : new Date(),
-          }))
-          .filter((p: any) => p.status !== 'draft' && p.status !== 'archived');
-
-        if (srvList.length > 0) {
-          inMemoryProducts = srvList;
-          lastFetchTimestamp = Date.now();
-          saveToLocalStorage(srvList);
-          notifyListeners(srvList);
-          return srvList;
-        }
-      }
-    }
-  } catch (srvErr) {
-    console.warn("[usePublishedProducts] Server fallback notice:", srvErr);
+    return [];
+  } catch (err: any) {
+    console.error("[usePublishedProducts] Critical fetch exception:", err);
+    throw err;
   }
-
-  // 3. Fallback to in-memory or localStorage or authentic bundled products
-  if (inMemoryProducts && inMemoryProducts.length > 0) {
-    return inMemoryProducts;
-  }
-  const local = loadFromLocalStorage();
-  if (local && local.length > 0) {
-    inMemoryProducts = local;
-    return local;
-  }
-  if (BUNDLED_PUBLISHED_PRODUCTS && BUNDLED_PUBLISHED_PRODUCTS.length > 0) {
-    inMemoryProducts = [...BUNDLED_PUBLISHED_PRODUCTS];
-    return inMemoryProducts;
-  }
-  return [];
 }
 
 // Public helper to immediately sync a newly created or updated product locally and notify UI
