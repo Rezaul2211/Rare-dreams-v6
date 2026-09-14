@@ -38,7 +38,9 @@ self.addEventListener('push', (event) => {
       url: data.url || '/admin/orders',
       orderId: data.orderId || ''
     },
-    vibrate: [350, 120, 350, 120, 350],
+    // Standard OS Sound & Vibration parameters
+    silent: false,
+    vibrate: [300, 100, 300, 100, 300],
     requireInteraction: true,
     tag: data.tag || ('order_' + (data.orderId || Date.now())),
     renotify: true
