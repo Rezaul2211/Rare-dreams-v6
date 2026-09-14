@@ -156,7 +156,8 @@ export default function AdminDashboard() {
           processing: pr,
           shipped: s,
           delivered: d,
-          cancelled: c
+          cancelled: c,
+          total: p + pr + s + d + c
         });
 
         setStats(prev => ({
@@ -197,12 +198,12 @@ export default function AdminDashboard() {
     : 0;
 
   const deliveredRevenue = allOrdersList
-    .filter(o => (o.status || '').toLowerCase() === 'delivered')
-    .reduce((sum, o) => sum + Number(o.totalAmount || o.total || 0), 0);
+    .filter(o => o && String(o.status || '').toLowerCase() === 'delivered')
+    .reduce((sum, o) => sum + (o ? Number(o.totalAmount || o.total || 0) : 0), 0);
 
   const pendingRevenue = allOrdersList
-    .filter(o => (o.status || '').toLowerCase() === 'pending')
-    .reduce((sum, o) => sum + Number(o.totalAmount || o.total || 0), 0);
+    .filter(o => o && String(o.status || '').toLowerCase() === 'pending')
+    .reduce((sum, o) => sum + (o ? Number(o.totalAmount || o.total || 0) : 0), 0);
 
   // Quick Action Buttons - Fully Organized Admin Hub
   const quickActions = [
@@ -624,7 +625,7 @@ export default function AdminDashboard() {
 
         {recentOrders.length > 0 ? (
           <div className="space-y-2">
-            {recentOrders.map((ord, idx) => {
+            {recentOrders.map((ord, idx) => { if (!ord) return null;
               const status = (ord.status || 'Pending').toLowerCase();
               const statusClass = 
                 status === 'delivered' ? 'bg-[#F3EFFF] text-[#7C3AED]' :
@@ -646,7 +647,7 @@ export default function AdminDashboard() {
                     />
                     <div className="min-w-0">
                       <p className="text-xs font-bold text-neutral-900 leading-tight">
-                        #{ord.id?.slice(0, 8) || 'ORDER'}
+                        #{String(ord.id || '').slice(0, 8) || 'ORDER'}
                       </p>
                       <p className="text-[11px] text-neutral-500 truncate">
                         {ord.customerName || ord.name || ord.shippingAddress?.fullName || 'Customer'} • {ord.phone || 'No Phone'}

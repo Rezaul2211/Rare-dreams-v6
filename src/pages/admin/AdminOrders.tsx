@@ -1027,7 +1027,7 @@ export default function AdminOrders() {
         </div>
       ) : (
         <div className="space-y-2.5 w-full min-w-0">
-          {filteredOrders.map((order) => (
+          {filteredOrders.map((order) => { if(!order) return null; return (
             <OrderCard
               key={order.id}
               order={order}
@@ -1038,7 +1038,8 @@ export default function AdminOrders() {
               isUpdating={updatingId === order.id}
               onBookCourier={(ord) => setBookingOrder(ord)}
             />
-          ))}
+          )})}
+
         </div>
       )}
 

@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuthStore } from '../store/useAuthStore';
+// add user redirect
+
 import { supabase } from '../lib/supabase';
 import { saveSupabaseUser } from '../lib/supabaseDb';
 import { fetchUserRole } from '../lib/roles';
@@ -49,6 +51,15 @@ export default function Login({ initialTab }: LoginProps) {
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
+  const user = useAuthStore((state) => state.user);
+
+  // Auto redirect if already logged in
+  useEffect(() => {
+    if (user && !loading) {
+      navigate(getDestinationUrl(user.role));
+    }
+  }, [user, navigate]);
+
 
   // Sync mode with route changes
   useEffect(() => {
@@ -173,8 +184,9 @@ export default function Login({ initialTab }: LoginProps) {
           throw signInError;
         }
         
-        const role = await fetchUserRole(emailClean, data.user?.id);
-        navigate(getDestinationUrl(role));
+        // Wait for onAuthStateChange to update the store and trigger the useEffect
+        // Just show a success message while waiting
+        setMessage('Logging in...');
       } else {
         // Supabase Signup
         const { data, error: signUpError } = await supabase.auth.signUp({
