@@ -22,6 +22,7 @@ import {
   getSupabasePushSubscriptions, 
   broadcastNewOrderAlert 
 } from '../../lib/supabasePushService';
+import { playOrderNotificationSound } from '../../lib/notificationAudio';
 
 export default function AdminPushNotifications() {
   const { user } = useAuthStore();
@@ -172,6 +173,13 @@ export default function AdminPushNotifications() {
       pushSuccess = true;
     } catch (e) {
       console.warn('Supabase alert broadcast note:', e);
+    }
+
+    // Play chime sound on click
+    try {
+      playOrderNotificationSound();
+    } catch (sndErr) {
+      console.warn('Sound play note:', sndErr);
     }
 
     // 3. If on current device ServiceWorker is active, trigger local push display directly

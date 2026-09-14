@@ -3,7 +3,7 @@ import { useAuthStore } from '../store/useAuthStore';
 import { isPushSupported, getNotificationPermission, subscribeToWebPush } from '../lib/webPushClient';
 import { supabase } from '../lib/supabase';
 import { playOrderNotificationSound } from '../lib/notificationAudio';
-import { Bell, BellRing, X, ShoppingBag } from 'lucide-react';
+import { BellRing, X, ShoppingBag } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 export default function AdminNotificationListener() {
@@ -12,7 +12,10 @@ export default function AdminNotificationListener() {
   const [isEnabling, setIsEnabling] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const [incomingOrder, setIncomingOrder] = useState<any | null>(null);
-  const lastProcessedOrderId = useRef<string | null>(null);
+  
+  // Track known order IDs to avoid duplicate alerts on startup
+  const knownOrderIds = useRef<Set<string>>(new Set());
+  const isInitialized = useRef<boolean>(false);
 
   // Check if user has admin/seller privileges
   const isAdmin = 
@@ -51,58 +54,110 @@ export default function AdminNotificationListener() {
     }
   }, [isAdmin, user, dismissed]);
 
-  // Real-time Supabase Database Listener for Instant Multi-Admin Orders
+  // Handle incoming new order
+  const handleNewOrderReceived = (order: {
+    id: string;
+    customer_name?: string;
+    customer_phone?: string;
+    total?: number;
+    customer_city?: string;
+  }) => {
+    if (!order || !order.id) return;
+    if (knownOrderIds.current.has(order.id)) return;
+    
+    knownOrderIds.current.add(order.id);
+
+    console.log('[AdminNotificationListener] NEW ORDER DETECTED:', order.id);
+
+    // 1. Play clean loud audio chime
+    playOrderNotificationSound();
+
+    // 2. Show in-app banner toast
+    setIncomingOrder({
+      id: order.id,
+      customerName: order.customer_name || 'কাস্টমার',
+      phone: order.customer_phone || '',
+      total: order.total || 0,
+      city: order.customer_city || ''
+    });
+
+    // 3. Trigger native OS notification via Service Worker
+    if ('serviceWorker' in navigator && Notification.permission === 'granted') {
+      navigator.serviceWorker.ready.then((reg) => {
+        reg.showNotification(`🛍️ নতুন অর্ডার - ৳${Number(order.total || 0).toLocaleString('en-IN')}`, {
+          body: `${order.customer_name || 'কাস্টমার'} (${order.customer_phone || ''})\nঅর্ডার #${String(order.id).slice(-6).toUpperCase()}`,
+          icon: '/pwa-192x192.png',
+          badge: '/favicon-32x32.png',
+          tag: 'order_' + order.id,
+          data: { url: '/admin/orders' }
+        } as any);
+      }).catch(() => {});
+    }
+  };
+
+  // Hybrid Real-time Database Trigger + Fast Fallback Polling (Every 6 seconds)
   useEffect(() => {
     if (!isAdmin) return;
 
-    console.log('[AdminNotificationListener] Connecting Supabase real-time order listener...');
+    // 1. Initial snapshot of existing orders so we don't alert old orders
+    supabase
+      .from('orders')
+      .select('id')
+      .order('created_at', { ascending: false })
+      .limit(30)
+      .then(({ data }) => {
+        if (data && Array.isArray(data)) {
+          data.forEach(o => knownOrderIds.current.add(o.id));
+        }
+        isInitialized.current = true;
+      });
 
+    // 2. Supabase Realtime channel
     const channel = supabase
-      .channel('admin_realtime_orders')
+      .channel('admin_realtime_orders_v2')
       .on(
         'postgres_changes',
         {
-          event: 'INSERT',
+          event: '*', // Listen to INSERT or UPSERT
           schema: 'public',
           table: 'orders'
         },
         (payload) => {
-          const newOrder = payload.new;
-          if (!newOrder || newOrder.id === lastProcessedOrderId.current) return;
-          lastProcessedOrderId.current = newOrder.id;
-
-          console.log('[AdminNotificationListener] Real-time order received from Supabase:', newOrder);
-
-          // 1. Play Sound
-          playOrderNotificationSound();
-
-          // 2. Show in-app banner toast
-          setIncomingOrder({
-            id: newOrder.id,
-            customerName: newOrder.customer_name || 'কাস্টমার',
-            phone: newOrder.customer_phone || '',
-            total: newOrder.total || 0,
-            city: newOrder.customer_city || ''
-          });
-
-          // 3. Trigger native OS notification if allowed
-          if ('serviceWorker' in navigator && Notification.permission === 'granted') {
-            navigator.serviceWorker.ready.then((reg) => {
-              reg.showNotification(`🛍️ নতুন অর্ডার - ৳${Number(newOrder.total || 0).toLocaleString('en-IN')}`, {
-                body: `${newOrder.customer_name || 'কাস্টমার'} (${newOrder.customer_phone || ''})\nঅর্ডার #${String(newOrder.id).slice(-6).toUpperCase()}`,
-                icon: '/pwa-192x192.png',
-                badge: '/favicon-32x32.png',
-                tag: 'order_' + newOrder.id,
-                data: { url: '/admin/orders' }
-              } as any);
-            }).catch(() => {});
+          if (!isInitialized.current) return;
+          const newRow = payload.new as any;
+          if (newRow && newRow.id) {
+            handleNewOrderReceived(newRow);
           }
         }
       )
       .subscribe();
 
+    // 3. High-reliability Poller (Every 6 seconds)
+    // Ensures 100% guarantee even if Supabase Realtime replication is disabled in SQL
+    const interval = setInterval(async () => {
+      if (!isInitialized.current) return;
+      try {
+        const { data } = await supabase
+          .from('orders')
+          .select('id, customer_name, customer_phone, total, customer_city, created_at')
+          .order('created_at', { ascending: false })
+          .limit(5);
+
+        if (data && Array.isArray(data)) {
+          data.forEach(ord => {
+            if (!knownOrderIds.current.has(ord.id)) {
+              handleNewOrderReceived(ord);
+            }
+          });
+        }
+      } catch (err) {
+        // Silent error
+      }
+    }, 6000);
+
     return () => {
       supabase.removeChannel(channel);
+      clearInterval(interval);
     };
   }, [isAdmin]);
 
