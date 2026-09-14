@@ -283,6 +283,18 @@ export default function AdminSettings() {
       try {
         localStorage.setItem("rare_dreams_custom_logo", url);
       } catch {}
+
+      // Immediately save to server site-settings so all devices and users see it immediately
+      fetch('/api/site-settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          config: { ...storeForm, logoUrl: url },
+          logoUrl: url
+        })
+      }).catch(err => console.warn("Notice saving logo to server:", err));
+
+      await updateConfig({ ...storeForm, logoUrl: url });
     } catch (err) {
       alert("Failed to upload logo: " + (err as Error).message);
     }

@@ -252,7 +252,7 @@ async function executeFetch(): Promise<Product[]> {
     const contentType = srvRes.headers.get('content-type') || '';
     if (srvRes.ok && contentType.includes('application/json')) {
       const srvData = await srvRes.json();
-      if (Array.isArray(srvData?.products) && srvData.products.length > 0) {
+      if (Array.isArray(srvData?.products)) {
         const srvList: Product[] = srvData.products
           .filter(isRealUploadedProduct)
           .map((p: any) => ({
@@ -261,13 +261,11 @@ async function executeFetch(): Promise<Product[]> {
           }))
           .filter((p: any) => p.status !== 'draft' && p.status !== 'archived');
 
-        if (srvList.length > 0) {
-          inMemoryProducts = srvList;
-          lastFetchTimestamp = Date.now();
-          saveToLocalStorage(srvList);
-          notifyListeners(srvList);
-          return srvList;
-        }
+        inMemoryProducts = srvList;
+        lastFetchTimestamp = Date.now();
+        saveToLocalStorage(srvList);
+        notifyListeners(srvList);
+        return srvList;
       }
     }
   } catch (srvErr) {

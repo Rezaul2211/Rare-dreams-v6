@@ -532,12 +532,16 @@ export default function ProductForm() {
       const finalProduct = { ...payload, id: targetId };
 
       // 1. Primary Zero-Quota Save directly to Server Permanent Disk
+      let serverSaved = false;
       try {
-        await fetch('/api/products/save', {
+        const srvRes = await fetch('/api/products/save', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(finalProduct)
         });
+        if (srvRes.ok) {
+          serverSaved = true;
+        }
       } catch (srvErr) {
         console.warn("Server product save notice:", srvErr);
       }

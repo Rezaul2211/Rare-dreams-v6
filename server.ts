@@ -2257,6 +2257,68 @@ app.post("/api/site-settings/restore-logo", (req, res) => {
 });
 
 // =============================================================
+// UNIFIED ZERO-FAILURE IMAGE / ASSET UPLOAD ENDPOINT
+// Uploads products, logos, banners, category photos directly to static server storage
+// =============================================================
+app.post("/api/upload", (req, res) => {
+  try {
+    const { dataUrl, fileData, folder = "products", filename, contentType } = req.body || {};
+    const rawData = dataUrl || fileData;
+    
+    if (!rawData || typeof rawData !== "string") {
+      return res.status(400).json({ success: false, message: "Valid image data is required (dataUrl or fileData string)." });
+    }
+
+    const safeFolder = folder.replace(/[^a-zA-Z0-9_-]/g, "") || "uploads";
+    const uploadDir = path.join(process.cwd(), "public", "uploads", safeFolder);
+    if (!fs.existsSync(uploadDir)) {
+      fs.mkdirSync(uploadDir, { recursive: true });
+    }
+
+    let buffer: Buffer;
+    let ext = "jpg";
+
+    if (rawData.startsWith("data:image/")) {
+      const match = rawData.match(/^data:image\/([a-zA-Z0-9+]+);base64,(.+)$/);
+      if (!match) {
+        return res.status(400).json({ success: false, message: "Invalid base64 image data." });
+      }
+      ext = match[1].toLowerCase();
+      if (ext === "jpeg") ext = "jpg";
+      else if (ext.includes("svg")) ext = "svg";
+      else if (ext.includes("png")) ext = "png";
+      else if (ext.includes("webp")) ext = "webp";
+      else if (ext.includes("gif")) ext = "gif";
+      buffer = Buffer.from(match[2], "base64");
+    } else {
+      // Treat as raw base64
+      buffer = Buffer.from(rawData, "base64");
+      if (contentType) {
+        if (contentType.includes("png")) ext = "png";
+        else if (contentType.includes("svg")) ext = "svg";
+        else if (contentType.includes("webp")) ext = "webp";
+      }
+    }
+
+    const randStr = Math.random().toString(36).substring(2, 9);
+    const safeFilename = filename ? filename.replace(/[^a-zA-Z0-9._-]/g, "") : `${Date.now()}_${randStr}.${ext}`;
+    const filePath = path.join(uploadDir, safeFilename);
+
+    fs.writeFileSync(filePath, buffer);
+    const publicUrl = `/uploads/${safeFolder}/${safeFilename}`;
+
+    return res.json({
+      success: true,
+      url: publicUrl,
+      publicUrl
+    });
+  } catch (err: any) {
+    console.error("[Upload] Error saving file:", err);
+    res.status(500).json({ success: false, message: err?.message || "Upload failed" });
+  }
+});
+
+// =============================================================
 // ZERO-QUOTA FAIL-SAFE ORDER & PRODUCT BACKEND ENGINES
 // Guaranteed 100% order capture even if Firestore Free Tier is blocked
 // =============================================================
