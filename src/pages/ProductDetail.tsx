@@ -172,14 +172,12 @@ export default function ProductDetail() {
       }
     };
 
-    if (product?.images && Array.isArray(product.images)) {
-      product.images.forEach(addUnique);
-    }
-
     if (product?.image) {
       addUnique(product.image);
     }
-
+    if (product?.images && Array.isArray(product.images)) {
+      product.images.forEach(addUnique);
+    }
     if (product?.colorImageMap && typeof product.colorImageMap === 'object') {
       Object.values(product.colorImageMap).forEach(addUnique);
     }
