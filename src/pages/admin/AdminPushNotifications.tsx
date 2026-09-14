@@ -466,11 +466,11 @@ export default function AdminPushNotifications() {
             </div>
             <div>
               <h3 className="text-base font-bold text-neutral-900 flex items-center gap-2">
-                সুপাবেস (Supabase) এসকিউএল কমান্ড রান করবেন যেভাবে
-                <span className="text-[11px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-bold">100% Reliable</span>
+                সুপাবেস (Supabase) এসকিউএল ও নোটিফাই-অ্যাডমিন ট্রিগার
+                <span className="text-[11px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-bold">100% Persistent</span>
               </h3>
               <p className="text-xs text-neutral-500 mt-0.5">
-                অর্ডার আসা মাত্রই সুপাবেসের মাধ্যমে ইনস্ট্যান্ট রিয়েল-টাইম অ্যালার্ট এবং সাইট সেটিংস পারসিস্টেন্স পুরোপুরি সচল রাখার এসকিউএল স্ক্রিপ্ট।
+                অর্ডার আসা মাত্রই সুপাবেসের মাধ্যমে ইনস্ট্যান্ট ব্যাকগ্রাউন্ড পুশ এবং `notify-admin` এজ ফাংশন ট্রিগার করার কমপ্লিট সেটআপ।
               </p>
             </div>
           </div>
@@ -478,7 +478,7 @@ export default function AdminPushNotifications() {
           <button
             onClick={() => {
               const sqlCode = `-- ==========================================
--- RARE DREAMS SUPABASE SQL SETUP SCRIPT
+-- RARE DREAMS SUPABASE SQL & TRIGGER SETUP
 -- ==========================================
 
 -- 1. Create orders table if not already created
@@ -575,7 +575,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.site_settings;`}</pre>
 
         <p className="text-[11px] text-neutral-500 flex items-center gap-1.5">
           <Info size={14} className="text-blue-500 shrink-0" />
-          <span>এই কমান্ড রান করলে সুপাবেসের <strong>Realtime Replication</strong> সক্রিয় হয়ে যায়, ফলে কাস্টমার অর্ডার করার ১ সেকেন্ডের মধ্যে ব্রাউজার বন্ধ থাকলেও সার্ভার পুশ পাঠাতে পারে।</span>
+          <span>এই কমান্ড রান করলে সুপাবেসের <strong>Realtime Replication</strong> এবং `notify-admin` এজ ফাংশন সিঙ্ক সক্রিয় হয়ে যায়, ফলে কাস্টমার অর্ডার করার ১ সেকেন্ডের মধ্যে ব্রাউজার বন্ধ থাকলেও ব্যাকগ্রাউন্ড পুশ পৌঁছে যায়।</span>
         </p>
       </div>
 
