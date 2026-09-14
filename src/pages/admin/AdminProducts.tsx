@@ -127,7 +127,7 @@ export default function AdminProducts() {
       const srvRes = await fetch('/api/products');
       if (srvRes.ok) {
         const srvData = await srvRes.json();
-        if (Array.isArray(srvData?.products) && srvData.products.length > 0) {
+        if (Array.isArray(srvData?.products)) {
           setProducts(srvData.products);
           foundProducts = true;
           setLoading(false);

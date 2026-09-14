@@ -79,6 +79,10 @@ function getStripe(): Stripe {
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ limit: '50mb', extended: true }));
 
+// Serve static public folder (uploads, banners, logos) immediately and cleanly
+app.use('/uploads', express.static(path.join(process.cwd(), 'public/uploads')));
+app.use(express.static(path.join(process.cwd(), 'public')));
+
 // Preconnect and DNS headers for Google Fonts & Firebase to accelerate LCP & eliminate CLS
 app.use((req, res, next) => {
   res.setHeader(
@@ -2174,12 +2178,52 @@ app.post("/api/site-settings", (req, res) => {
     }
   }
 
+  // Sanitize banner base64 images if passed
+  let sanitizedBanners = banners;
+  if (Array.isArray(banners)) {
+    const bannersDir = path.join(process.cwd(), 'public', 'uploads', 'banners');
+    if (!fs.existsSync(bannersDir)) fs.mkdirSync(bannersDir, { recursive: true });
+    sanitizedBanners = banners.map((b: any, bIdx: number) => {
+      if (b && typeof b.image === 'string' && b.image.startsWith('data:image/')) {
+        const matches = b.image.match(/^data:image\/([a-zA-Z0-9+]+);base64,(.+)$/);
+        if (matches && matches[2]) {
+          let ext = matches[1].toLowerCase();
+          if (ext === 'jpeg') ext = 'jpg';
+          const filename = `banner_${bIdx}_${Date.now()}.${ext}`;
+          fs.writeFileSync(path.join(bannersDir, filename), Buffer.from(matches[2], 'base64'));
+          return { ...b, image: `/uploads/banners/${filename}` };
+        }
+      }
+      return b;
+    });
+  }
+
+  // Sanitize category base64 images if passed
+  let sanitizedCategories = categories;
+  if (Array.isArray(categories)) {
+    const catDir = path.join(process.cwd(), 'public', 'uploads', 'categories');
+    if (!fs.existsSync(catDir)) fs.mkdirSync(catDir, { recursive: true });
+    sanitizedCategories = categories.map((c: any, cIdx: number) => {
+      if (c && typeof c.image === 'string' && c.image.startsWith('data:image/')) {
+        const matches = c.image.match(/^data:image\/([a-zA-Z0-9+]+);base64,(.+)$/);
+        if (matches && matches[2]) {
+          let ext = matches[1].toLowerCase();
+          if (ext === 'jpeg') ext = 'jpg';
+          const filename = `cat_${cIdx}_${Date.now()}.${ext}`;
+          fs.writeFileSync(path.join(catDir, filename), Buffer.from(matches[2], 'base64'));
+          return { ...c, image: `/uploads/categories/${filename}` };
+        }
+      }
+      return c;
+    });
+  }
+
   const existing = readSiteSettings() || {};
   const updatedSettings = {
     config: { ...(existing.config || {}), ...(config || {}) },
     logoUrl: finalLogoUrl !== undefined && finalLogoUrl !== null ? finalLogoUrl : (existing.logoUrl || ''),
-    banners: banners !== undefined ? banners : (existing.banners || null),
-    categories: categories !== undefined ? categories : (existing.categories || null),
+    banners: sanitizedBanners !== undefined ? sanitizedBanners : (existing.banners || null),
+    categories: sanitizedCategories !== undefined ? sanitizedCategories : (existing.categories || null),
     updatedAt: new Date().toISOString()
   };
 
