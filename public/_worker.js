@@ -9,6 +9,15 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
+    // Return VAPID Public Key directly from Edge without needing external server
+    if (url.pathname === '/api/push/vapid-key') {
+      return new Response(JSON.stringify({
+        publicKey: "BDa6JUFB_Um0OUPJxaFZUxwOxRaAGBrzsD0lemYYeZmKD45lsbpbieaA66x35A3RaRK9tfK4eQ33z5OAsHlpRYs"
+      }), {
+        headers: { 'Content-Type': 'application/json' }
+      });
+    }
+
     // Proxy backend API routes through Cloudflare's global network
     if (url.pathname.startsWith('/api/')) {
       const backendUrl = new URL(url.pathname + url.search, 'https://raredreams.vercel.app');

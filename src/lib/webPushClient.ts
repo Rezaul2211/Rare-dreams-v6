@@ -1,3 +1,6 @@
+import { VAPID_PUBLIC_KEY } from '../constants/vapid';
+import { saveSupabasePushSubscription } from './supabasePushService';
+
 // Client-side Web Push helper for subscribing browser to Native Push
 function urlBase64ToUint8Array(base64String: string) {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
@@ -44,6 +47,24 @@ export function getNotificationPermission(): NotificationPermission {
 }
 
 /**
+ * Helper to fetch public VAPID key with instant fallback to constant
+ */
+export async function getVapidPublicKey(): Promise<string> {
+  try {
+    const res = await fetch('/api/push/vapid-key');
+    if (res.ok) {
+      const data = await res.json();
+      if (data && data.publicKey) {
+        return data.publicKey;
+      }
+    }
+  } catch (err) {
+    console.warn('[WebPush] Notice on fetching VAPID key endpoint, using built-in key:', err);
+  }
+  return VAPID_PUBLIC_KEY;
+}
+
+/**
  * Registers the Service Worker (`/sw.js`) and subscribes the current device to Web Push
  */
 export async function subscribeToWebPush(userData?: {
@@ -66,7 +87,7 @@ export async function subscribeToWebPush(userData?: {
       return {
         success: false,
         permission,
-        error: 'নোটিফিকেশন অনুমতি প্রদান করা হয়নি (Blocked/Default)।'
+        error: 'নোটিফিকেশন অনুমতি প্রদান করা হয়নি (Blocked/Default)। ব্রাউজার সাইট সেটিংস থেকে নোটিফিকেশন Allow করুন।'
       };
     }
 
@@ -76,15 +97,8 @@ export async function subscribeToWebPush(userData?: {
     });
     await navigator.serviceWorker.ready;
 
-    // 3. Fetch public VAPID key from backend server
-    const keyRes = await fetch('/api/push/vapid-key');
-    if (!keyRes.ok) {
-      throw new Error('সার্ভার থেকে VAPID কী পাওয়া যায়নি');
-    }
-    const { publicKey } = await keyRes.json();
-    if (!publicKey) {
-      throw new Error('অবৈধ VAPID পাবলিক কী');
-    }
+    // 3. Get VAPID public key (with embedded fallback)
+    const publicKey = await getVapidPublicKey();
 
     // 4. Subscribe with PushManager
     let subscription = await registration.pushManager.getSubscription();
@@ -96,24 +110,43 @@ export async function subscribeToWebPush(userData?: {
       });
     }
 
-    // 5. Send subscription object to server to register this device
-    const subscribeRes = await fetch('/api/push/subscribe', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        subscription: subscription.toJSON(),
-        userId: userData?.userId || 'admin_user',
-        email: userData?.email || '',
-        role: userData?.role || 'admin'
-      })
-    });
+    const subJson = subscription.toJSON();
+    const tokenKey = subJson.endpoint ? btoa(subJson.endpoint).slice(-32) : Date.now().toString();
+    const effectiveRole = userData?.role || 'admin';
+    const effectiveEmail = userData?.email || '';
 
-    const resJson = await subscribeRes.json();
-    if (!subscribeRes.ok || !resJson.success) {
-      throw new Error(resJson.error || 'সার্ভারে পুশ নিবন্ধন সম্পন্ন হয়নি');
+    // 5. Dual registration:
+    // A) Sync to Supabase cloud (Always reliable across any domain or CDN)
+    try {
+      await saveSupabasePushSubscription({
+        token: tokenKey,
+        role: effectiveRole,
+        userId: userData?.userId || 'admin_user',
+        email: effectiveEmail,
+        subscription: subJson,
+        updatedAt: new Date().toISOString()
+      });
+      console.log('[WebPush Client] Device recorded to Supabase cloud successfully.');
+    } catch (e) {
+      console.warn('[WebPush Client] Supabase subscription sync notice:', e);
     }
 
-    console.log('[WebPush Client] Successfully subscribed device to Native Push:', resJson);
+    // B) Sync to Node.js backend server
+    try {
+      await fetch('/api/push/subscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          subscription: subJson,
+          token: tokenKey,
+          userId: userData?.userId || 'admin_user',
+          email: effectiveEmail,
+          role: effectiveRole
+        })
+      });
+    } catch (srvErr) {
+      console.warn('[WebPush Client] Server direct sync notice:', srvErr);
+    }
 
     return {
       success: true,

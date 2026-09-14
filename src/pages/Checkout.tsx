@@ -9,6 +9,7 @@ import { trackInitiateCheckout, trackPurchase } from '../lib/pixel';
 import { requestLocationAddress } from '../lib/geolocation';
 
 import { SearchableLocationPicker } from '../components/SearchableLocationPicker';
+import { broadcastNewOrderAlert } from '../lib/supabasePushService';
 import { 
   ShieldCheck, 
   ChevronLeft, 
@@ -351,6 +352,17 @@ export default function Checkout() {
             district: formData.district || ''
           })
         }).catch(pushErr => console.warn('[Checkout] Admin push trigger notice:', pushErr));
+      } catch (e) {}
+
+      // 4. Cloud Realtime Alert Sync via Supabase
+      try {
+        broadcastNewOrderAlert({
+          orderId,
+          customerName: formData.name.trim(),
+          phone: cleanPhone,
+          total: Number(total) || 0,
+          district: formData.district || ''
+        }).catch(err => console.warn('[Checkout] Supabase alert notice:', err));
       } catch (e) {}
 
       // Also update local admin cache for instant visibility

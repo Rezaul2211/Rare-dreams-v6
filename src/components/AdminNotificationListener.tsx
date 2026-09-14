@@ -1,13 +1,18 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { useAuthStore } from '../store/useAuthStore';
 import { isPushSupported, getNotificationPermission, subscribeToWebPush } from '../lib/webPushClient';
-import { Bell, BellRing, X, ShieldAlert } from 'lucide-react';
+import { supabase } from '../lib/supabase';
+import { playOrderNotificationSound } from '../lib/notificationAudio';
+import { Bell, BellRing, X, ShoppingBag } from 'lucide-react';
+import { Link } from 'react-router-dom';
 
 export default function AdminNotificationListener() {
   const { user } = useAuthStore();
   const [showPrompt, setShowPrompt] = useState(false);
   const [isEnabling, setIsEnabling] = useState(false);
   const [dismissed, setDismissed] = useState(false);
+  const [incomingOrder, setIncomingOrder] = useState<any | null>(null);
+  const lastProcessedOrderId = useRef<string | null>(null);
 
   // Check if user has admin/seller privileges
   const isAdmin = 
@@ -17,6 +22,7 @@ export default function AdminNotificationListener() {
      user.email?.toLowerCase().trim() === 'xmrezaul.karim998@gmail.com' ||
      user.email?.toLowerCase().trim() === 'admin@raredreamsbd.com');
 
+  // Push Permission auto-checker
   useEffect(() => {
     if (!isAdmin || dismissed) return;
 
@@ -45,6 +51,61 @@ export default function AdminNotificationListener() {
     }
   }, [isAdmin, user, dismissed]);
 
+  // Real-time Supabase Database Listener for Instant Multi-Admin Orders
+  useEffect(() => {
+    if (!isAdmin) return;
+
+    console.log('[AdminNotificationListener] Connecting Supabase real-time order listener...');
+
+    const channel = supabase
+      .channel('admin_realtime_orders')
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'orders'
+        },
+        (payload) => {
+          const newOrder = payload.new;
+          if (!newOrder || newOrder.id === lastProcessedOrderId.current) return;
+          lastProcessedOrderId.current = newOrder.id;
+
+          console.log('[AdminNotificationListener] Real-time order received from Supabase:', newOrder);
+
+          // 1. Play Sound
+          playOrderNotificationSound();
+
+          // 2. Show in-app banner toast
+          setIncomingOrder({
+            id: newOrder.id,
+            customerName: newOrder.customer_name || 'কাস্টমার',
+            phone: newOrder.customer_phone || '',
+            total: newOrder.total || 0,
+            city: newOrder.customer_city || ''
+          });
+
+          // 3. Trigger native OS notification if allowed
+          if ('serviceWorker' in navigator && Notification.permission === 'granted') {
+            navigator.serviceWorker.ready.then((reg) => {
+              reg.showNotification(`🛍️ নতুন অর্ডার - ৳${Number(newOrder.total || 0).toLocaleString('en-IN')}`, {
+                body: `${newOrder.customer_name || 'কাস্টমার'} (${newOrder.customer_phone || ''})\nঅর্ডার #${String(newOrder.id).slice(-6).toUpperCase()}`,
+                icon: '/pwa-192x192.png',
+                badge: '/favicon-32x32.png',
+                tag: 'order_' + newOrder.id,
+                data: { url: '/admin/orders' }
+              } as any);
+            }).catch(() => {});
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [isAdmin]);
+
   const handleEnableNotifications = async () => {
     setIsEnabling(true);
     try {
@@ -71,50 +132,95 @@ export default function AdminNotificationListener() {
     setDismissed(true);
   };
 
-  if (!isAdmin || !showPrompt) {
-    return null;
-  }
+  if (!isAdmin) return null;
 
   return (
-    <div className="fixed bottom-5 right-5 z-50 max-w-md w-[calc(100vw-40px)] bg-neutral-900 text-white p-4 rounded-2xl shadow-2xl border border-neutral-800 flex flex-col gap-3 animate-in fade-in slide-in-from-bottom-4 duration-300">
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-orange-600/20 text-orange-500 flex items-center justify-center shrink-0">
-            <BellRing size={20} className="animate-pulse" />
+    <>
+      {/* 1. Live Order Incoming Toast (Visible across any page when admin is active) */}
+      {incomingOrder && (
+        <div className="fixed top-5 right-5 z-50 max-w-md w-[calc(100vw-40px)] bg-orange-600 text-white p-4 rounded-2xl shadow-2xl border border-orange-500 flex items-start justify-between gap-3 animate-in fade-in slide-in-from-top-4 duration-300">
+          <div className="flex items-start gap-3 min-w-0 flex-1">
+            <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
+              <ShoppingBag size={20} className="text-white animate-bounce" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-black uppercase tracking-wider bg-white/30 px-1.5 py-0.5 rounded">
+                  নতুন অর্ডার
+                </span>
+                <span className="font-mono text-xs opacity-80">#{String(incomingOrder.id).slice(-6).toUpperCase()}</span>
+              </div>
+              <h4 className="text-sm font-black text-white mt-1">
+                ৳{Number(incomingOrder.total || 0).toLocaleString('en-IN')} - {incomingOrder.customerName}
+              </h4>
+              <p className="text-xs text-orange-100 truncate mt-0.5">
+                {incomingOrder.phone} {incomingOrder.city ? `• ${incomingOrder.city}` : ''}
+              </p>
+
+              <div className="pt-2 flex items-center gap-2">
+                <Link
+                  to="/admin/orders"
+                  onClick={() => setIncomingOrder(null)}
+                  className="px-3 py-1 bg-white text-orange-700 hover:bg-orange-50 rounded-lg text-xs font-bold transition-colors cursor-pointer shadow-xs inline-block"
+                >
+                  অর্ডারটি দেখুন
+                </Link>
+              </div>
+            </div>
           </div>
-          <div>
-            <h4 className="text-sm font-bold text-white flex items-center gap-1.5">
-              অ্যাডমিন অর্ডার নোটিফিকেশন
-              <span className="text-[10px] bg-orange-600 px-1.5 py-0.5 rounded font-mono uppercase">Native Push</span>
-            </h4>
-            <p className="text-xs text-neutral-300 mt-0.5">
-              নতুন কোনো কাস্টমার অর্ডার করলে সরাসরি আপনার ফোনে যেন নোটিফিকেশন সাউন্ড সহ চলে আসে।
-            </p>
+
+          <button
+            onClick={() => setIncomingOrder(null)}
+            className="text-white/70 hover:text-white p-1 rounded-lg transition-colors cursor-pointer shrink-0"
+          >
+            <X size={16} />
+          </button>
+        </div>
+      )}
+
+      {/* 2. Permission Request Prompt */}
+      {showPrompt && (
+        <div className="fixed bottom-5 right-5 z-50 max-w-md w-[calc(100vw-40px)] bg-neutral-900 text-white p-4 rounded-2xl shadow-2xl border border-neutral-800 flex flex-col gap-3 animate-in fade-in slide-in-from-bottom-4 duration-300">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-orange-600/20 text-orange-500 flex items-center justify-center shrink-0">
+                <BellRing size={20} className="animate-pulse" />
+              </div>
+              <div>
+                <h4 className="text-sm font-bold text-white flex items-center gap-1.5">
+                  অ্যাডমিন অর্ডার নোটিফিকেশন
+                  <span className="text-[10px] bg-orange-600 px-1.5 py-0.5 rounded font-mono uppercase">Native Push</span>
+                </h4>
+                <p className="text-xs text-neutral-300 mt-0.5">
+                  নতুন কোনো কাস্টমার অর্ডার করলে সরাসরি আপনার ফোনে যেন নোটিফিকেশন সাউন্ড সহ চলে আসে।
+                </p>
+              </div>
+            </div>
+            <button
+              onClick={handleDismiss}
+              className="text-neutral-400 hover:text-white p-1 rounded-lg transition-colors cursor-pointer"
+            >
+              <X size={16} />
+            </button>
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-1">
+            <button
+              onClick={handleDismiss}
+              className="px-3 py-1.5 text-xs font-semibold text-neutral-400 hover:text-white rounded-lg transition-colors cursor-pointer"
+            >
+              পরে মনে করিয়ে দিন
+            </button>
+            <button
+              onClick={handleEnableNotifications}
+              disabled={isEnabling}
+              className="px-4 py-1.5 text-xs font-bold bg-orange-600 hover:bg-orange-500 text-white rounded-lg transition-colors shadow-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              {isEnabling ? 'চালু করা হচ্ছে...' : 'চালু করুন'}
+            </button>
           </div>
         </div>
-        <button
-          onClick={handleDismiss}
-          className="text-neutral-400 hover:text-white p-1 rounded-lg transition-colors cursor-pointer"
-        >
-          <X size={16} />
-        </button>
-      </div>
-
-      <div className="flex items-center justify-end gap-2 pt-1">
-        <button
-          onClick={handleDismiss}
-          className="px-3 py-1.5 text-xs font-semibold text-neutral-400 hover:text-white rounded-lg transition-colors cursor-pointer"
-        >
-          পরে মনে করিয়ে দিন
-        </button>
-        <button
-          onClick={handleEnableNotifications}
-          disabled={isEnabling}
-          className="px-4 py-1.5 text-xs font-bold bg-orange-600 hover:bg-orange-500 text-white rounded-lg transition-colors shadow-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-        >
-          {isEnabling ? 'চালু করা হচ্ছে...' : 'চালু করুন'}
-        </button>
-      </div>
-    </div>
+      )}
+    </>
   );
 }
