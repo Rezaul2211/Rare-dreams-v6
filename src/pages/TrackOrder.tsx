@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
-import { supabase } from '../lib/supabase';
 import { useStoreConfigStore } from '../store/useStoreConfigStore';
 import { useLanguageStore } from '../store/useLanguageStore';
 import { 
@@ -140,40 +139,10 @@ export default function TrackOrder() {
         } catch (e) {}
       }
 
-      // 3. Firestore Document & Query Search (Fallback)
-      if (results.length === 0) {
-        try {
-          const directDoc = await getDoc(doc(db, 'orders', cleanTerm));
-          if (directDoc.exists()) {
-            results.push({ id: directDoc.id, ...(directDoc.data() as any) });
-          }
-        } catch (err) {}
-
-        if (results.length === 0) {
-          try {
-            const phoneQuery = query(collection(db, 'orders'), where('phone', '==', cleanPhone));
-            const phoneSnap = await getDocs(phoneQuery);
-            phoneSnap.forEach((d) => {
-              results.push({ id: d.id, ...(d.data() as any) });
-            });
-          } catch (err) {}
-        }
-
-        if (results.length === 0) {
-          try {
-            const idQuery = query(collection(db, 'orders'), where('id', '==', cleanTerm));
-            const idSnap = await getDocs(idQuery);
-            idSnap.forEach((d) => {
-              results.push({ id: d.id, ...(d.data() as any) });
-            });
-          } catch (err) {}
-        }
-      }
-
       // Sort results by newest first
       results.sort((a, b) => {
-        const timeA = a.createdAt?.toDate?.() ? a.createdAt.toDate().getTime() : 0;
-        const timeB = b.createdAt?.toDate?.() ? b.createdAt.toDate().getTime() : 0;
+        const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+        const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
         return timeB - timeA;
       });
 

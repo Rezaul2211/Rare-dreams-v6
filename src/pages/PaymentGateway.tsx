@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
+import { supabase } from '../lib/supabase';
 import { useCartStore } from '../store/useCartStore';
 import { useAuthStore } from '../store/useAuthStore';
 import { useStoreConfigStore } from '../store/useStoreConfigStore';
@@ -147,13 +148,32 @@ export default function PaymentGateway() {
         createdAt: new Date().toISOString(),
       };
 
-      await setDoc(orderRef, {
-        ...orderData,
-        createdAt: serverTimestamp(),
-      });
+      try {
+        await supabase.from('orders').upsert({
+          id: orderId,
+          order_number: orderId,
+          customer_name: formData.name.trim(),
+          customer_phone: cleanPhone,
+          customer_address: formData.address.trim(),
+          customer_city: `${formData.thana ? formData.thana + ', ' : ''}${formData.district}`,
+          customer_notes: formData.orderNotes.trim() || '',
+          items: sanitizedProducts,
+          subtotal: Number(subtotal) || 0,
+          delivery_charge: Number(shipping) || 0,
+          total: Number(total) || 0,
+          payment_method: paymentMethod,
+          payment_status: 'pending_verification',
+          transaction_id: transactionId.trim().toUpperCase(),
+          sender_number: cleanSender,
+          order_status: 'Pending',
+          status: 'Pending',
+          user_id: user?.uid || 'guest',
+          created_at: new Date().toISOString(),
+        });
+      } catch (dbErr) {
+        console.warn('Direct order save note:', dbErr);
+      }
 
-      // Dispatch instant push notification alert to admins - MOVED TO BACKEND CLOUD FUNCTION
-      
       setOrderProgressStep(3);
       await new Promise(r => setTimeout(r, 700));
 
@@ -168,12 +188,6 @@ export default function PaymentGateway() {
         value: total,
         num_items: sanitizedProducts.reduce((acc, item) => acc + item.quantity, 0),
       });
-
-      try {
-        requestPushNotificationPermission(user?.uid, cleanPhone, (user as any)?.role || 'customer');
-      } catch (e) {
-        console.warn('Push permission after order:', e);
-      }
 
       if (directCheckoutItem) {
         if (directCheckoutItem.cartItemId) {

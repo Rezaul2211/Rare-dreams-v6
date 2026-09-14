@@ -350,9 +350,12 @@ export default function AdminOrders() {
       });
       const data = await res.json();
       if (res.ok && data.success && data.status) {
-        await updateDoc(doc(db, 'orders', order.id), {
-          courierStatus: data.status
-        });
+        try {
+          await supabase.from('orders').update({
+            courier_status: data.status,
+            courierStatus: data.status
+          }).eq('id', order.id);
+        } catch (e) {}
         setOrders(prev => prev.map(o => o.id === order.id ? { ...o, courierStatus: data.status } : o));
         if (selectedOrder?.id === order.id) {
           setSelectedOrder(prev => prev ? { ...prev, courierStatus: data.status } : null);

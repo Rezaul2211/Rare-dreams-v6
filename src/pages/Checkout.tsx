@@ -362,12 +362,6 @@ export default function Checkout() {
         num_items: sanitizedProducts.reduce((acc, item) => acc + item.quantity, 0),
       });
 
-      try {
-        requestPushNotificationPermission(user?.uid, cleanPhone, (user as any)?.role || 'customer');
-      } catch (e) {
-        console.warn('Push permission after order:', e);
-      }
-
       if (directCheckoutItem) {
         if (directCheckoutItem.cartItemId) {
           removeItem(directCheckoutItem.cartItemId);

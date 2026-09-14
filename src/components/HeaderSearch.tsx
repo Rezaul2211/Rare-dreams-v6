@@ -46,10 +46,13 @@ export function HeaderSearch({
     if (hasFetched) return;
     setLoading(true);
     try {
-      const q = query(collection(db, 'products'), where('status', '==', 'published'));
-      const snapshot = await getDocs(q);
-      const data = snapshot.docs.map(doc => ({ id: doc.id, ...(doc.data() as any) } as Product));
-      setProducts(data);
+      const { data, error } = await supabase
+        .from('products')
+        .select('*')
+        .limit(100);
+      if (!error && data) {
+        setProducts(data as any);
+      }
       setHasFetched(true);
     } catch (err) {
       console.error("Error fetching products for search autocomplete", err);

@@ -142,43 +142,6 @@ export default function ProductDetail() {
         }
       } catch (srvErr) {
         console.warn("[RareDreams ProductDetail] Server fetch notice:", srvErr);
-      }
-
-      // 3. Firestore fallback / sync
-      try {
-        const docRef = doc(db, 'products', id);
-        const docSnap = await getDoc(docRef);
-        
-        if (!isMounted) return;
-
-        if (docSnap && docSnap.exists()) {
-          const data = { id: docSnap.id, ...docSnap.data() } as Product;
-          setProduct(data);
-          setLoading(false);
-
-          if (data.rating !== undefined || data.reviewsCount !== undefined) {
-            setReviewSummary({
-              avgRating: data.rating || 0,
-              totalCount: data.reviewsCount || 0
-            });
-          }
-
-          const availSizes = (data.sizeOptions && data.sizeOptions.length > 0) 
-            ? data.sizeOptions 
-            : ((data as any).sizes && Array.isArray((data as any).sizes) && (data as any).sizes.length > 0 ? (data as any).sizes : []);
-          if (availSizes.length > 0) {
-            setSelectedSize(prev => prev || availSizes[0]);
-          }
-
-          const availColors = (data.colorOptions && data.colorOptions.length > 0) 
-            ? data.colorOptions 
-            : ((data as any).colors && Array.isArray((data as any).colors) && (data as any).colors.length > 0 ? (data as any).colors : []);
-          if (availColors.length > 0) {
-            setSelectedColor(prev => prev || availColors[0]);
-          }
-        }
-      } catch (error) {
-        console.warn("[RareDreams ProductDetail] Firestore fetch note:", error);
       } finally {
         if (isMounted) {
           setLoading(false);

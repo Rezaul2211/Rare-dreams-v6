@@ -12,6 +12,7 @@ import Home from './pages/Home';
 import Account from './pages/Account';
 import OrderSuccess from './pages/OrderSuccess';
 import Login from './pages/Login';
+import ResetPassword from './pages/ResetPassword';
 import { Loader2 } from 'lucide-react';
 import { useAuthStore } from './store/useAuthStore';
 import { useStoreConfigStore } from './store/useStoreConfigStore';
@@ -135,6 +136,7 @@ export default function App() {
               <Route path="login" element={<Login />} />
               <Route path="register" element={<Login initialTab="register" />} />
               <Route path="signup" element={<Login initialTab="register" />} />
+              <Route path="reset-password" element={<ResetPassword />} />
               <Route path="account" element={<Account />} />
               <Route path="contact" element={<Contact />} />
               <Route path="returns" element={<Returns />} />

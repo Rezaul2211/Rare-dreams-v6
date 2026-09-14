@@ -153,8 +153,9 @@ export default function ProductForm() {
             sleeve: supaDoc.sleeve || '',
             collar: supaDoc.collar || '',
             pocket: supaDoc.pocket || '',
-            usage: supaDoc.usage || ''
-          } as Product;
+            usage: supaDoc.usage || '',
+            createdAt: supaDoc.created_at || new Date().toISOString()
+          } as unknown as Product;
           
           setFormData({
             ...pData,
@@ -527,7 +528,7 @@ export default function ProductForm() {
     const payload = cleanFirestoreObject(rawPayload);
 
     try {
-      const targetId = (isEditing && id) ? id : doc(collection(db, 'products')).id;
+      const targetId = (isEditing && id) ? id : ('prod_' + Math.random().toString(36).substring(2, 9) + Date.now().toString(36));
       const finalProduct = { ...payload, id: targetId };
 
       // 1. Primary Zero-Quota Save directly to Server Permanent Disk

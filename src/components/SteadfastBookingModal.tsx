@@ -144,14 +144,14 @@ export function SteadfastBookingModal({
 
       // 2. Add in-app notification
       try {
-        await addDoc(collection(db, 'notifications'), {
-          orderId: order.id,
-          userId: order.userId || 'guest',
+        await supabase.from('notifications').insert({
+          order_id: order.id,
+          user_id: order.userId || 'guest',
           title: `🚚 পার্সেল বুক করা হয়েছে (Steadfast)`,
           body: `আপনার অর্ডারটি Steadfast কুরিয়ারে বুকিং সম্পন্ন হয়েছে। ট্র্যাকিং কোড: ${trackingCode}`,
           type: 'order_courier',
           read: false,
-          createdAt: serverTimestamp(),
+          created_at: new Date().toISOString(),
         });
       } catch (e) {
         console.warn("Notification error:", e);

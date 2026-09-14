@@ -197,24 +197,6 @@ export default function Account() {
           } catch (e) {}
         }
 
-        // 3. Fallback to Firestore if needed
-        if (!ordersLoaded && user?.uid) {
-          try {
-            const qOrders = query(
-              collection(db, 'orders'),
-              where('userId', '==', user.uid),
-              orderBy('createdAt', 'desc'),
-              limit(50)
-            );
-            const ordersSnapshot = await getDocs(qOrders);
-            const ordersData = ordersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order));
-            setOrders(ordersData);
-          } catch (fsErr: any) {
-            // Silently handle Firestore quota restrictions without throwing
-            console.warn("Firestore user orders notice:", fsErr?.message || fsErr);
-          }
-        }
-
         // Fetch published product count
         try {
           const prods = await fetchPublishedProducts();

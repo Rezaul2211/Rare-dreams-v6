@@ -10,10 +10,14 @@ export interface Product {
   subcategory?: string;
   price: number;
   comparePrice?: number;
+  originalPrice?: number;
+  costPrice?: number;
   discount?: number;
   discountPercentage?: number;
   isFlashSale?: boolean;
+  isFeatured?: boolean;
   isNew?: boolean;
+  dailyDrop?: boolean;
   daily_drop?: boolean;
   isBestSeller?: boolean;
   isMostLoved?: boolean;
@@ -22,6 +26,9 @@ export interface Product {
   rating?: number;
   reviewsCount?: number;
   stockQuantity: number;
+  inStock?: boolean;
+  sizes?: string[];
+  colors?: string[];
   sizeOptions?: string[];
   colorOptions?: string[];
   colorImageMap?: Record<string, string>; // Maps color name to exact image URL (e.g. { 'Black': 'https://...', 'Blue': 'https://...' })
