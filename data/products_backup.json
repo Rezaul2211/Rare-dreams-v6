@@ -1,14 +1,1 @@
-[
-  {
-    "id": "test_prod_1",
-    "name": "Test Product",
-    "price": 1200,
-    "category": "Men",
-    "images": [
-      "/brand_logos/rare_dreams_horizontal_transparent.png"
-    ],
-    "image": "/brand_logos/rare_dreams_horizontal_transparent.png",
-    "createdAt": "2026-09-14T06:04:40.608Z",
-    "updatedAt": "2026-09-14T06:04:40.608Z"
-  }
-]
+[]

@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { compressProductImage } from '../../lib/imageCompressor';
 import { parseVideoEmbedUrl, getYouTubeVideoId } from '../../utils/productUtils';
+import { syncProductLocally } from '../../hooks/usePublishedProducts';
 
 // Strips undefined fields to prevent Firestore serialization errors
 function cleanFirestoreObject<T extends Record<string, any>>(obj: T): T {
@@ -110,6 +111,31 @@ export default function ProductForm() {
     const fetchProduct = async () => {
       if (!id) return;
       try {
+        // 1. Try server disk API first
+        try {
+          const srvRes = await fetch(`/api/products/${encodeURIComponent(id)}`);
+          if (srvRes.ok) {
+            const srvData = await srvRes.json();
+            if (srvData?.product) {
+              const pData = srvData.product;
+              setFormData({
+                ...pData,
+                images: pData.images || (pData.image ? [pData.image] : []),
+                sizeOptions: pData.sizeOptions || [],
+                colorOptions: pData.colorOptions || [],
+                specifications: pData.specifications || []
+              });
+              if (pData.colorImageMap) setColorImageMap(pData.colorImageMap);
+              setInitialProductPrice(Number(pData.price || 0));
+              setFetching(false);
+              return;
+            }
+          }
+        } catch (srvErr) {
+          console.warn("Server single product fetch notice:", srvErr);
+        }
+
+        // 2. Fallback to Supabase
         const { data: supaDoc, error: supaErr } = await supabase
           .from('products')
           .select('*')
@@ -529,7 +555,14 @@ export default function ProductForm() {
 
     try {
       const targetId = (isEditing && id) ? id : ('prod_' + Math.random().toString(36).substring(2, 9) + Date.now().toString(36));
-      const finalProduct = { ...payload, id: targetId };
+      const finalProduct: Product = { 
+        ...payload, 
+        id: targetId,
+        createdAt: payload.createdAt ? new Date(payload.createdAt) : new Date()
+      };
+
+      // Instantly sync product locally in memory and cache so UI reacts with 0ms delay
+      syncProductLocally(finalProduct);
 
       // 1. Primary Zero-Quota Save directly to Server Permanent Disk
       let serverSaved = false;

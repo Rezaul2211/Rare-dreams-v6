@@ -345,6 +345,39 @@ async function executeFetch(): Promise<Product[]> {
   return [];
 }
 
+// Public helper to immediately sync a newly created or updated product locally and notify UI
+export function syncProductLocally(product: Product) {
+  if (!product || !product.id) return;
+  const cleanProduct: Product = {
+    ...product,
+    createdAt: product.createdAt ? new Date(product.createdAt) : new Date(),
+  };
+
+  if (!inMemoryProducts) {
+    inMemoryProducts = [cleanProduct];
+  } else {
+    const existingIndex = inMemoryProducts.findIndex(p => p.id === product.id);
+    if (existingIndex !== -1) {
+      inMemoryProducts[existingIndex] = cleanProduct;
+    } else {
+      inMemoryProducts.unshift(cleanProduct);
+    }
+  }
+
+  saveToLocalStorage(inMemoryProducts);
+  notifyListeners(inMemoryProducts);
+}
+
+// Public helper to immediately remove a deleted product locally and notify UI
+export function removeProductLocally(id: string) {
+  if (!id) return;
+  if (inMemoryProducts) {
+    inMemoryProducts = inMemoryProducts.filter(p => p.id !== id);
+    saveToLocalStorage(inMemoryProducts);
+    notifyListeners(inMemoryProducts);
+  }
+}
+
 // Public cached fetcher that coalesces simultaneous requests
 export async function fetchPublishedProducts(force = false): Promise<Product[]> {
   const now = Date.now();

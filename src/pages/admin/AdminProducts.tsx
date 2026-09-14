@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo, memo } from 'react';
 import { supabase } from '../../lib/supabase';
 import { Product } from '../../types';
 import { useCategoryStore } from '../../store/useCategoryStore';
+import { removeProductLocally } from '../../hooks/usePublishedProducts';
 import { Plus, Edit, Trash2, Search, Filter, ArrowLeft, RefreshCw, Layers } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
@@ -127,7 +128,7 @@ export default function AdminProducts() {
       const srvRes = await fetch('/api/products');
       if (srvRes.ok) {
         const srvData = await srvRes.json();
-        if (Array.isArray(srvData?.products)) {
+        if (Array.isArray(srvData?.products) && srvData.products.length > 0) {
           setProducts(srvData.products);
           foundProducts = true;
           setLoading(false);
@@ -137,7 +138,7 @@ export default function AdminProducts() {
       console.warn("Server products fetch note:", srvErr);
     }
 
-    // 2. Supabase Cloud Database Fetch (if server didn't already supply products)
+    // 2. Supabase Cloud Database Fetch (if server was empty or offline)
     if (!foundProducts) {
       try {
         const { data: supaProducts, error: supaErr } = await supabase
@@ -182,10 +183,21 @@ export default function AdminProducts() {
           setProducts(mappedProducts);
           foundProducts = true;
           setLoading(false);
+
+          // Sync to server disk
+          fetch('/api/products/batch-sync', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ products: mappedProducts })
+          }).catch(() => {});
         }
       } catch (supaErr) {
         console.warn("Supabase products fetch note:", supaErr);
       }
+    }
+
+    if (!foundProducts) {
+      setProducts([]);
     }
     setLoading(false);
   }, []);
@@ -197,6 +209,7 @@ export default function AdminProducts() {
   const handleDelete = useCallback(async (id: string, name: string) => {
     if (window.confirm(`Are you sure you want to delete "${name}"?`)) {
       setProducts(prev => prev.filter(p => p.id !== id));
+      removeProductLocally(id);
 
       // Delete from server disk
       try {
