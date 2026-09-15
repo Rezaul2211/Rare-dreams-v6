@@ -63,11 +63,15 @@ export interface AddressItem {
   name: string;
   phone: string;
   address: string;
-  city: string; // Used for upazila/area
+  city: string; // Used for upazila/area or district
   district?: string;
+  thana?: string;
   upazila?: string;
-  postalCode: string;
+  email?: string;
+  postalCode?: string;
   isDefault?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface PaymentMethodItem {

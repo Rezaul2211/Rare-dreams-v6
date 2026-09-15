@@ -5,6 +5,7 @@ import { useCartStore } from '../store/useCartStore';
 import { useAuthStore } from '../store/useAuthStore';
 import { useStoreConfigStore } from '../store/useStoreConfigStore';
 import { trackPurchase } from '../lib/pixel';
+import { saveAddressFromOrder } from '../lib/supabaseDb';
 
 import { 
   ChevronLeft, 
@@ -173,6 +174,19 @@ export default function PaymentGateway() {
       } catch (dbErr) {
         console.warn('Direct order save note:', dbErr);
       }
+
+      // Save address to user profile for future 1-click checkout
+      try {
+        saveAddressFromOrder({
+          name: formData.name.trim(),
+          phone: cleanPhone,
+          address: formData.address.trim(),
+          district: formData.district,
+          thana: formData.thana || '',
+          email: formData.email.trim() || '',
+          userId: user?.uid
+        }).catch(() => {});
+      } catch (e) {}
 
       setOrderProgressStep(3);
       await new Promise(r => setTimeout(r, 700));

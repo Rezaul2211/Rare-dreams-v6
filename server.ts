@@ -2416,6 +2416,59 @@ app.post("/api/orders/:id/status", (req, res) => {
   res.status(404).json({ success: false, message: "Order not found" });
 });
 
+// 5. User Addresses Management Engine (Zero-Quota Server Disk Persistence)
+const USER_ADDRESSES_PATH = path.join(process.cwd(), "user_addresses.json");
+
+function readUserAddresses(): Record<string, any[]> {
+  try {
+    if (fs.existsSync(USER_ADDRESSES_PATH)) {
+      return JSON.parse(fs.readFileSync(USER_ADDRESSES_PATH, "utf8"));
+    }
+  } catch (e) {
+    console.warn("Notice reading user_addresses.json:", e);
+  }
+  return {};
+}
+
+function writeUserAddresses(data: Record<string, any[]>): boolean {
+  try {
+    fs.writeFileSync(USER_ADDRESSES_PATH, JSON.stringify(data, null, 2), "utf8");
+    return true;
+  } catch (e) {
+    console.warn("Notice writing user_addresses.json:", e);
+    return false;
+  }
+}
+
+app.get("/api/user-addresses", (req, res) => {
+  const userId = req.query.userId as string;
+  const phone = req.query.phone as string;
+  const allMap = readUserAddresses();
+
+  let addresses: any[] = [];
+  if (userId && allMap[userId]) {
+    addresses = allMap[userId];
+  } else if (phone && allMap[phone]) {
+    addresses = allMap[phone];
+  }
+
+  res.json({ success: true, addresses });
+});
+
+app.post("/api/user-addresses", (req, res) => {
+  const { userId, phone, addresses } = req.body || {};
+  if (!Array.isArray(addresses)) {
+    return res.status(400).json({ success: false, message: "addresses array required" });
+  }
+
+  const allMap = readUserAddresses();
+  if (userId) allMap[userId] = addresses;
+  if (phone) allMap[phone] = addresses;
+  writeUserAddresses(allMap);
+
+  res.json({ success: true, addresses });
+});
+
 // Helper to save base64 product images to static files on disk
 function sanitizeProductDiskImages(product: any): any {
   if (!product || typeof product !== 'object') return product;

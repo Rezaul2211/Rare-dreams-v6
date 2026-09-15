@@ -5,6 +5,8 @@ import { supabase } from '../lib/supabase';
 import { useCartStore } from '../store/useCartStore';
 import { useAuthStore } from '../store/useAuthStore';
 import { useStoreConfigStore } from '../store/useStoreConfigStore';
+import { useAddressStore } from '../store/useAddressStore';
+import { AddressItem } from '../types';
 import { trackInitiateCheckout, trackPurchase } from '../lib/pixel';
 import { requestLocationAddress } from '../lib/geolocation';
 
@@ -62,12 +64,17 @@ export default function Checkout() {
   const { directCheckoutItem, getCheckoutItems, getCheckoutSubtotal, clearCart, setDirectCheckoutItem, removeItem, updateQuantity } = useCartStore();
   const { user } = useAuthStore();
   const { config } = useStoreConfigStore();
+  const { addresses, loadAddresses, saveOrderAddress } = useAddressStore();
   const navigate = useNavigate();
 
   const [loading, setLoading] = useState(false);
   const [isOrderPlaced, setIsOrderPlaced] = useState(false);
   const [isProcessingOrder, setIsProcessingOrder] = useState(false);
   const [orderProgressStep, setOrderProgressStep] = useState<number>(1);
+
+  // Address Autofill & Persistence State
+  const [selectedSavedAddressId, setSelectedSavedAddressId] = useState<string | null>(null);
+  const [autoSaveAddress, setAutoSaveAddress] = useState<boolean>(true);
 
   // Toast / Banner alert state
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -107,6 +114,11 @@ export default function Checkout() {
   const shipping = selectedDeliveryOption ? selectedDeliveryOption.cost : 0;
   const total = subtotal + shipping;
 
+  // Load saved addresses on start
+  useEffect(() => {
+    loadAddresses(user?.uid, user?.phoneNumber);
+  }, [user?.uid, user?.phoneNumber, loadAddresses]);
+
   // Track InitiateCheckout on page entry
   useEffect(() => {
     if (checkoutItems.length > 0) {
@@ -116,6 +128,43 @@ export default function Checkout() {
       });
     }
   }, []);
+
+  // Quick autofill from a saved address item
+  const handleSelectSavedAddress = (addr: AddressItem) => {
+    let cleanPhone = (addr.phone || '').trim().replace(/[\s-]/g, '');
+    if (cleanPhone.startsWith('+88')) cleanPhone = cleanPhone.slice(3);
+    else if (cleanPhone.startsWith('88') && cleanPhone.length === 13) cleanPhone = cleanPhone.slice(2);
+
+    const dist = (addr.district || addr.city || '').trim();
+    const isDhaka = dist.toLowerCase().includes('dhaka');
+
+    setFormData(prev => ({
+      ...prev,
+      name: addr.name || prev.name,
+      phone: cleanPhone || prev.phone,
+      address: addr.address || prev.address,
+      district: dist || prev.district,
+      thana: addr.thana || addr.upazila || prev.thana,
+      email: addr.email || prev.email,
+      deliveryArea: isDhaka ? 'inside_dhaka' : (dist ? 'outside_dhaka' : prev.deliveryArea)
+    }));
+
+    setSelectedSavedAddressId(addr.id);
+    setErrorMessage(null);
+  };
+
+  const handleClearSavedAddress = () => {
+    setSelectedSavedAddressId(null);
+    setFormData(prev => ({
+      ...prev,
+      name: '',
+      phone: '',
+      address: '',
+      district: '',
+      thana: '',
+      deliveryArea: ''
+    }));
+  };
 
   // Handle District Change from SearchableLocationPicker
   const handleDistrictChange = (districtEn: string, districtBn: string, isDhaka: boolean) => {
@@ -372,6 +421,19 @@ export default function Checkout() {
         localStorage.setItem('cached_admin_orders', JSON.stringify(cachedAdminOrders.slice(0, 150)));
       } catch (e) {}
 
+      // Save address for future autofill
+      if (autoSaveAddress) {
+        saveOrderAddress({
+          name: formData.name.trim(),
+          phone: cleanPhone,
+          address: formData.address.trim(),
+          district: formData.district,
+          thana: formData.thana || '',
+          email: formData.email.trim() || '',
+          userId: user?.uid
+        }).catch(addrErr => console.warn('[Checkout] Address auto-save note:', addrErr));
+      }
+
       setOrderProgressStep(3);
       await new Promise(r => setTimeout(r, 700));
 
@@ -622,6 +684,81 @@ export default function Checkout() {
 
           <div className="bg-white rounded-2xl p-4 sm:p-5 border border-neutral-200 shadow-2xs space-y-3.5">
             
+            {/* SAVED ADDRESS SUGGESTION & 1-CLICK AUTOFILL BLOCK */}
+            {addresses && addresses.length > 0 && (
+              <div className="bg-amber-50/70 border border-amber-200/90 rounded-2xl p-3.5 sm:p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2">
+                    <Sparkles size={16} className="text-amber-600" />
+                    <h3 className="text-xs sm:text-sm font-bold text-neutral-900">
+                      সংরক্ষিত ঠিকানা থেকে দ্রুত পূরণ করুন
+                    </h3>
+                  </div>
+                  {selectedSavedAddressId && (
+                    <button
+                      type="button"
+                      onClick={handleClearSavedAddress}
+                      className="text-[11px] font-bold text-neutral-500 hover:text-red-600 transition-colors"
+                    >
+                      নতুন ঠিকানা লিখুন ✕
+                    </button>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {addresses.map((addr) => {
+                    const isSelected = selectedSavedAddressId === addr.id;
+                    return (
+                      <div
+                        key={addr.id}
+                        onClick={() => handleSelectSavedAddress(addr)}
+                        className={`p-3 rounded-xl border text-left transition-all cursor-pointer relative ${
+                          isSelected
+                            ? 'bg-white border-orange-500 ring-2 ring-orange-400/40 shadow-xs'
+                            : 'bg-white/80 hover:bg-white border-amber-200/80 hover:border-amber-300'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-1.5 mb-1">
+                          <div className="flex items-center space-x-1.5 min-w-0">
+                            <span className="font-bold text-xs text-neutral-900 truncate">
+                              {addr.name}
+                            </span>
+                            {addr.isDefault && (
+                              <span className="bg-amber-100 text-amber-900 text-[9px] font-extrabold px-1.5 py-0.2 rounded-sm shrink-0">
+                                প্রাইমারি
+                              </span>
+                            )}
+                          </div>
+                          {isSelected ? (
+                            <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200 shrink-0">
+                              ✓ নির্বাচিত
+                            </span>
+                          ) : (
+                            <span className="text-[10px] font-bold text-orange-700 bg-orange-50 hover:bg-orange-100 px-2 py-0.5 rounded-full border border-orange-200 shrink-0">
+                              অটোফিল
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-neutral-600 line-clamp-2 leading-relaxed">
+                          {addr.address}
+                        </p>
+                        <div className="flex items-center justify-between text-[10px] text-neutral-400 mt-1 font-mono">
+                          <span>📍 {[addr.thana, addr.district || addr.city].filter(Boolean).join(', ')}</span>
+                          <span>📞 {addr.phone}</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {selectedSavedAddressId && (
+                  <div className="text-[11px] text-emerald-700 bg-emerald-50/80 px-3 py-1.5 rounded-xl border border-emerald-200/70 flex items-center justify-between">
+                    <span>✓ ঠিকানা সফলভাবে অটোফিল হয়েছে। প্রয়োজনে যেকোনো তথ্য এডিট করতে পারেন।</span>
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Field 1: Name */}
             <div>
               <input 
@@ -730,6 +867,23 @@ export default function Checkout() {
                 onChange={handleChange} 
                 className="w-full bg-white border border-neutral-300 focus:border-orange-500 px-4 py-3 outline-none rounded-xl text-xs sm:text-sm font-medium text-neutral-900 transition-all placeholder:text-neutral-400 focus:ring-2 focus:ring-orange-500/10 resize-none" 
               />
+            </div>
+
+            {/* Auto Save Address Checkbox */}
+            <div className="flex items-center space-x-2 pt-1 border-t border-neutral-100">
+              <input
+                type="checkbox"
+                id="autoSaveAddressCheckbox"
+                checked={autoSaveAddress}
+                onChange={(e) => setAutoSaveAddress(e.target.checked)}
+                className="rounded border-neutral-300 text-orange-600 focus:ring-orange-500 h-4 w-4 cursor-pointer"
+              />
+              <label 
+                htmlFor="autoSaveAddressCheckbox" 
+                className="text-xs text-neutral-600 font-medium cursor-pointer select-none"
+              >
+                ভবিষ্যতের দ্রুত অর্ডারের জন্য এই ঠিকানাটি আমার প্রোফাইলে সংরক্ষণ করুন
+              </label>
             </div>
 
           </div>

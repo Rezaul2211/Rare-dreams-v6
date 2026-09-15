@@ -8,6 +8,8 @@ import { useWishlistStore } from '../store/useWishlistStore';
 import { useFlyToCart } from '../context/FlyToCartContext';
 import { useLanguageStore } from '../store/useLanguageStore';
 import { usePriceAlertStore } from '../store/usePriceAlertStore';
+import { useAddressStore } from '../store/useAddressStore';
+import { SearchableLocationPicker } from '../components/SearchableLocationPicker';
 import { Order, AddressItem, PaymentMethodItem, Product } from '../types';
 import { fetchPublishedProducts, fetchSingleProduct } from '../hooks/usePublishedProducts';
 import { 
@@ -73,6 +75,7 @@ export default function Account() {
   const { animateAddToCart } = useFlyToCart();
   const { language, setLanguage } = useLanguageStore();
   const { alerts, fetchUserAlerts, unsubscribeFromPriceDrop } = usePriceAlertStore();
+  const { addresses, loadAddresses, addAddress, deleteAddress, setDefaultAddress } = useAddressStore();
   const navigate = useNavigate();
 
   const [orders, setOrders] = useState<Order[]>([]);
@@ -93,9 +96,19 @@ export default function Account() {
   const [addrName, setAddrName] = useState('');
   const [addrPhone, setAddrPhone] = useState('');
   const [addrStreet, setAddrStreet] = useState('');
-  const [addrCity, setAddrCity] = useState('');
+  const [addrDistrict, setAddrDistrict] = useState('ঢাকা (Dhaka)');
+  const [addrThana, setAddrThana] = useState('');
   const [addrPostal, setAddrPostal] = useState('');
   const [addrDefault, setAddrDefault] = useState(false);
+
+  // Load saved addresses on start
+  useEffect(() => {
+    if (user?.uid || user?.phoneNumber) {
+      loadAddresses(user?.uid, user?.phoneNumber);
+    } else {
+      loadAddresses();
+    }
+  }, [user?.uid, user?.phoneNumber, loadAddresses]);
 
   // Payment Form State
   const [isAddingPayment, setIsAddingPayment] = useState(false);
@@ -269,35 +282,40 @@ export default function Account() {
 
   const handleAddAddress = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!addrStreet || !addrCity) return;
+    if (!addrStreet.trim() || !addrDistrict.trim()) return;
 
     const newAddr: AddressItem = {
       id: 'addr-' + Date.now(),
-      name: addrName || user?.displayName || 'Home',
-      phone: addrPhone || user?.phoneNumber || '',
-      address: addrStreet,
-      city: addrCity,
-      postalCode: addrPostal,
-      isDefault: addrDefault || (user?.addresses?.length === 0)
+      name: addrName.trim() || user?.displayName || 'হোম (Home)',
+      phone: addrPhone.trim() || user?.phoneNumber || '',
+      address: addrStreet.trim(),
+      district: addrDistrict,
+      thana: addrThana,
+      city: addrThana ? `${addrThana}, ${addrDistrict}` : addrDistrict,
+      postalCode: addrPostal.trim(),
+      isDefault: addrDefault || addresses.length === 0
     };
 
-    const currentAddresses = user?.addresses || [];
-    const updatedAddresses = addrDefault 
-      ? [...currentAddresses.map(a => ({ ...a, isDefault: false })), newAddr]
-      : [...currentAddresses, newAddr];
+    const updated = await addAddress(newAddr, user?.uid, user?.phoneNumber);
+    updateUserProfile({ addresses: updated }).catch(() => {});
 
-    await updateUserProfile({ addresses: updatedAddresses });
     setIsAddingAddress(false);
     setAddrStreet('');
-    setAddrCity('');
+    setAddrThana('');
     setAddrPostal('');
     setAddrPhone('');
     setAddrName('');
+    setAddrDefault(false);
   };
 
   const handleDeleteAddress = async (id: string) => {
-    const updated = (user?.addresses || []).filter(a => a.id !== id);
-    await updateUserProfile({ addresses: updated });
+    const updated = await deleteAddress(id, user?.uid, user?.phoneNumber);
+    updateUserProfile({ addresses: updated }).catch(() => {});
+  };
+
+  const handleSetDefaultAddress = async (id: string) => {
+    const updated = await setDefaultAddress(id, user?.uid, user?.phoneNumber);
+    updateUserProfile({ addresses: updated }).catch(() => {});
   };
 
   const handleSendChatMessage = (e: React.FormEvent) => {
@@ -705,30 +723,63 @@ export default function Account() {
 
                 {/* List of Addresses */}
                 <div className="space-y-3">
-                  {(user?.addresses || []).length === 0 ? (
-                    <p className="text-xs text-neutral-400 text-center py-4 bg-neutral-50 rounded-2xl">
-                      No shipping addresses saved yet.
-                    </p>
+                  {addresses.length === 0 ? (
+                    <div className="text-center py-6 bg-neutral-50 rounded-2xl border border-dashed border-neutral-200">
+                      <MapPin size={24} className="mx-auto text-neutral-400 mb-1.5" />
+                      <p className="text-xs text-neutral-500 font-medium">
+                        কোনো সংরক্ষিত ঠিকানা পাওয়া যায়নি
+                      </p>
+                      <p className="text-[11px] text-neutral-400 mt-0.5">
+                        নিচে নতুন ঠিকানা যোগ করুন অথবা চেকআউট থেকে অর্ডার করলে স্বয়ংক্রিয়ভাবে সেভ হবে।
+                      </p>
+                    </div>
                   ) : (
-                    user?.addresses?.map((addr) => (
-                      <div key={addr.id} className="bg-neutral-50 p-3.5 rounded-2xl border border-neutral-200/80 flex items-start justify-between">
-                        <div>
-                          <div className="flex items-center space-x-2">
-                            <span className="text-xs font-bold text-neutral-900">{addr.name}</span>
-                            {addr.isDefault && (
-                              <span className="bg-sky-100 text-sky-800 text-[9px] font-bold px-2 py-0.5 rounded-md">Default</span>
-                            )}
+                    addresses.map((addr) => (
+                      <div 
+                        key={addr.id} 
+                        className={`p-3.5 rounded-2xl border transition-all ${
+                          addr.isDefault 
+                            ? 'bg-amber-50/40 border-amber-300 ring-1 ring-amber-300/60' 
+                            : 'bg-neutral-50 border-neutral-200/80 hover:border-neutral-300'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between">
+                          <div className="space-y-1">
+                            <div className="flex items-center space-x-2">
+                              <span className="text-xs font-bold text-neutral-900">{addr.name}</span>
+                              {addr.isDefault ? (
+                                <span className="bg-amber-500 text-white text-[9px] font-bold px-2 py-0.5 rounded-full shadow-xs">
+                                  ✓ প্রাইমারি ঠিকানা
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => handleSetDefaultAddress(addr.id)}
+                                  className="text-[10px] font-bold text-neutral-500 hover:text-black bg-white px-2 py-0.5 rounded-md border border-neutral-200 shadow-2xs hover:bg-neutral-50 transition-colors"
+                                >
+                                  ডিফল্ট করুন
+                                </button>
+                              )}
+                            </div>
+                            <p className="text-xs text-neutral-700 leading-relaxed font-medium">
+                              {addr.address}
+                            </p>
+                            <p className="text-[11px] text-neutral-500 font-medium">
+                              📍 {[addr.thana, addr.district || addr.city].filter(Boolean).join(', ')}
+                            </p>
+                            <p className="text-[11px] text-neutral-400 font-mono">
+                              📞 {addr.phone}
+                            </p>
                           </div>
-                          <p className="text-xs text-neutral-600 mt-1">{addr.address}, {addr.city}</p>
-                          <p className="text-[11px] text-neutral-400 font-mono">{addr.phone}</p>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteAddress(addr.id)}
+                            className="text-neutral-400 hover:text-rose-600 p-1.5 rounded-lg hover:bg-rose-50 transition-colors shrink-0"
+                            title="মুছে ফেলুন"
+                          >
+                            <Trash2 size={16} />
+                          </button>
                         </div>
-                        <button
-                          onClick={() => handleDeleteAddress(addr.id)}
-                          className="text-neutral-400 hover:text-rose-600 p-1"
-                          title="Delete address"
-                        >
-                          <Trash2 size={16} />
-                        </button>
                       </div>
                     ))
                   )}
@@ -738,61 +789,91 @@ export default function Account() {
                 {!isAddingAddress ? (
                   <button
                     onClick={() => setIsAddingAddress(true)}
-                    className="w-full border-2 border-dashed border-neutral-300 hover:border-black text-neutral-700 font-bold text-xs py-3 rounded-2xl flex items-center justify-center space-x-2 transition-colors cursor-pointer"
+                    className="w-full border-2 border-dashed border-neutral-300 hover:border-black text-neutral-700 font-bold text-xs py-3 rounded-2xl flex items-center justify-center space-x-2 transition-colors cursor-pointer bg-white hover:bg-neutral-50"
                   >
                     <Plus size={16} />
-                    <span>Add New Address</span>
+                    <span>নতুন ঠিকানা যোগ করুন (Add New Address)</span>
                   </button>
                 ) : (
                   <form onSubmit={handleAddAddress} className="space-y-3 bg-neutral-50 p-4 rounded-2xl border border-neutral-200">
-                    <h4 className="text-xs font-bold text-neutral-900">New Address Details</h4>
-                    <input
-                      type="text"
-                      placeholder="Recipient Name"
-                      autoComplete="off"
-                      value={addrName}
-                      onChange={(e) => setAddrName(e.target.value)}
-                      className="w-full text-xs bg-white border border-neutral-200 rounded-xl px-3 py-2"
-                    />
-                    <input
-                      type="text"
-                      placeholder="Phone Number"
-                      autoComplete="off"
-                      value={addrPhone}
-                      onChange={(e) => setAddrPhone(e.target.value)}
-                      className="w-full text-xs bg-white border border-neutral-200 rounded-xl px-3 py-2"
-                    />
-                    <input
-                      type="text"
-                      placeholder="Full Address / House, Road, Area"
-                      required
-                      autoComplete="off"
-                      value={addrStreet}
-                      onChange={(e) => setAddrStreet(e.target.value)}
-                      className="w-full text-xs bg-white border border-neutral-200 rounded-xl px-3 py-2"
-                    />
-                    <input
-                      type="text"
-                      placeholder="City / District"
-                      required
-                      autoComplete="off"
-                      value={addrCity}
-                      onChange={(e) => setAddrCity(e.target.value)}
-                      className="w-full text-xs bg-white border border-neutral-200 rounded-xl px-3 py-2"
-                    />
-                    <div className="flex justify-end space-x-2 pt-1">
+                    <h4 className="text-xs font-bold text-neutral-900 border-b border-neutral-200 pb-2">
+                      নতুন ঠিকানা যোগ করুন
+                    </h4>
+                    <div>
+                      <label className="block text-[10px] font-bold text-neutral-600 mb-1">প্রাপকের নাম (Full Name)</label>
+                      <input
+                        type="text"
+                        placeholder="যেমন: রেজাউল করিম"
+                        required
+                        autoComplete="off"
+                        value={addrName}
+                        onChange={(e) => setAddrName(e.target.value)}
+                        className="w-full text-xs bg-white border border-neutral-200 rounded-xl px-3 py-2 focus:border-black outline-hidden"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-neutral-600 mb-1">ফোন নাম্বার (Phone Number)</label>
+                      <input
+                        type="tel"
+                        placeholder="যেমন: 01700000000"
+                        required
+                        autoComplete="off"
+                        value={addrPhone}
+                        onChange={(e) => setAddrPhone(e.target.value)}
+                        className="w-full text-xs bg-white border border-neutral-200 rounded-xl px-3 py-2 focus:border-black outline-hidden"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-neutral-600 mb-1">সম্পূর্ণ ঠিকানা (House, Road, Area)</label>
+                      <input
+                        type="text"
+                        placeholder="বাসা নং, রোড নং, এলাকা..."
+                        required
+                        autoComplete="off"
+                        value={addrStreet}
+                        onChange={(e) => setAddrStreet(e.target.value)}
+                        className="w-full text-xs bg-white border border-neutral-200 rounded-xl px-3 py-2 focus:border-black outline-hidden"
+                      />
+                    </div>
+                    
+                    {/* Searchable District & Thana Picker */}
+                    <div className="bg-white p-2.5 rounded-xl border border-neutral-200">
+                      <SearchableLocationPicker
+                        selectedDistrict={addrDistrict}
+                        selectedThana={addrThana}
+                        onLocationSelect={(district, thana) => {
+                          setAddrDistrict(district);
+                          setAddrThana(thana);
+                        }}
+                      />
+                    </div>
+
+                    <div className="flex items-center space-x-2 pt-1">
+                      <input
+                        type="checkbox"
+                        id="addrDefaultCheckbox"
+                        checked={addrDefault}
+                        onChange={(e) => setAddrDefault(e.target.checked)}
+                        className="rounded border-neutral-300 text-black focus:ring-black h-4 w-4"
+                      />
+                      <label htmlFor="addrDefaultCheckbox" className="text-xs text-neutral-700 font-medium cursor-pointer">
+                        ডিফল্ট ঠিকানা হিসেবে সেট করুন
+                      </label>
+                    </div>
+
+                    <div className="flex justify-end space-x-2 pt-2 border-t border-neutral-200">
                       <button
                         type="button"
                         onClick={() => setIsAddingAddress(false)}
                         className="px-3 py-1.5 text-xs text-neutral-600 font-bold hover:bg-neutral-200 rounded-lg"
                       >
-                        Cancel
+                        বাতিল
                       </button>
                       <button
                         type="submit"
                         className="px-4 py-1.5 text-xs bg-black text-white font-bold rounded-xl hover:bg-neutral-800"
                       >
-                        Save Address
+                        ঠিকানা সংরক্ষণ করুন
                       </button>
                     </div>
                   </form>
