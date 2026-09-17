@@ -326,15 +326,29 @@ function LayoutInner() {
                 )}
               </div>
 
-              {/* Right Action Icons: User Profile & Shopping Bag */}
-              <div className="flex items-center space-x-6 shrink-0">
+              {/* Right Action Icons: User Profile, Wishlist & Shopping Bag */}
+              <div className="flex items-center space-x-4 lg:space-x-6 shrink-0">
                 {/* User / Account Icon */}
                 <Link 
                   to={user ? '/account' : '/login'} 
                   className="text-neutral-800 hover:text-black p-1.5 rounded-full hover:bg-neutral-100 transition-colors flex items-center justify-center"
                   aria-label="Account"
                 >
-                  <User size={25} strokeWidth={2} />
+                  <User size={24} strokeWidth={1.9} />
+                </Link>
+
+                {/* Wishlist Icon */}
+                <Link 
+                  to="/account?tab=wishlist" 
+                  className="relative text-neutral-800 hover:text-black p-1.5 rounded-full hover:bg-neutral-100 transition-colors flex items-center justify-center"
+                  aria-label="Wishlist"
+                >
+                  <Heart size={24} strokeWidth={1.9} />
+                  {wishlistIds.length > 0 && (
+                    <span className="absolute -top-1 -right-1.5 min-w-[18px] h-[18px] px-1 bg-rose-500 text-white text-[10px] font-black rounded-full flex items-center justify-center shadow-xs">
+                      {wishlistIds.length}
+                    </span>
+                  )}
                 </Link>
 
                 {/* Shopping Bag with Dark Badge */}
@@ -348,8 +362,8 @@ function LayoutInner() {
                   aria-label="Cart"
                 >
                   <div className="relative inline-flex items-center justify-center">
-                    <ShoppingBag size={25} strokeWidth={2} />
-                    <span className="absolute -top-1.5 -right-2.5 min-w-[19px] h-[19px] px-1 bg-neutral-900 text-white text-[10px] font-black rounded-full flex items-center justify-center shadow-xs">
+                    <ShoppingBag size={24} strokeWidth={1.9} />
+                    <span className="absolute -top-1.5 -right-2 min-w-[19px] h-[19px] px-1 bg-neutral-900 text-white text-[10px] font-black rounded-full flex items-center justify-center shadow-xs">
                       {itemCount}
                     </span>
                   </div>
@@ -359,7 +373,7 @@ function LayoutInner() {
 
             {/* Bottom Sub-Navigation Bar */}
             {/* Desktop Navigation Items: Strictly 4 Main Categories */}
-            <div className="border-t border-[#F0F3F8] py-2.5 flex justify-center items-center space-x-10 text-sm font-bold text-neutral-800 relative">
+            <div className="border-t border-[#F0F3F8] py-2 flex justify-center items-center space-x-8 text-sm font-semibold text-neutral-700 relative">
               {DESKTOP_NAV_ITEMS.map((item) => {
                 const isActive = location.pathname === item.path;
                 return (
@@ -367,14 +381,14 @@ function LayoutInner() {
                     key={item.name}
                     to={item.path}
                     onClick={scrollToTop}
-                    className={`inline-flex items-center gap-1.5 transition-colors cursor-pointer py-1 px-3 rounded-lg ${
+                    className={`inline-flex items-center gap-1 transition-colors cursor-pointer py-1 px-3 rounded-lg ${
                       isActive 
-                        ? 'text-black font-extrabold bg-neutral-100' 
+                        ? 'text-black font-bold bg-neutral-100/80' 
                         : 'text-neutral-700 hover:text-black hover:bg-neutral-50'
                     }`}
                   >
                     <span>{item.name}</span>
-                    {item.nameBn && <span className="text-xs text-neutral-400 font-normal">({item.nameBn})</span>}
+                    <ChevronDown size={14} className="text-neutral-400 group-hover:text-black" />
                   </Link>
                 );
               })}

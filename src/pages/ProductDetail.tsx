@@ -26,6 +26,7 @@ import {
   Flame,
   Play,
   Video,
+  Crown,
   Image as ImageIcon
 } from 'lucide-react';
 import { motion } from 'motion/react';
@@ -78,6 +79,7 @@ export default function ProductDetail() {
 
   // Standard Size Guide Modal
   const [isSizeGuideOpen, setIsSizeGuideOpen] = useState(false);
+  const [activeDesktopTab, setActiveDesktopTab] = useState<'details' | 'specs' | 'shipping'>('details');
 
   const { isWishlisted, toggleWishlist } = useWishlistStore();
   const { animateAddToCart } = useFlyToCart();
@@ -475,7 +477,10 @@ ${selectedColor ? `🎨 রং: ${selectedColor}\n` : ''}${selectedSize ? `📏 
         inStock={true}
       />
 
-      <div className="max-w-md sm:max-w-xl md:max-w-2xl mx-auto px-0 sm:px-4 sm:py-3">
+      {/* ========================================================= */}
+      {/* MOBILE LAYOUT (EXACT APPROVED MOBILE DESIGN - FOR < md)   */}
+      {/* ========================================================= */}
+      <div className="md:hidden max-w-md sm:max-w-xl mx-auto px-0 sm:px-4 sm:py-3">
         
         {/* ========================================================= */}
         {/* PRODUCT IMAGE GALLERY SECTION (Reference Image Match)     */}
@@ -900,6 +905,496 @@ ${selectedColor ? `🎨 রং: ${selectedColor}\n` : ''}${selectedSize ? `📏 
             />
           </div>
         </div>
+      </div>
+
+      {/* ========================================================= */}
+      {/* DESKTOP & TABLET RESPONSIVE LAYOUT (MATCHING REFERENCE)   */}
+      {/* ========================================================= */}
+      <div className="hidden md:block w-full max-w-[1240px] xl:max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-4 lg:py-6">
+        
+        {/* 1. COMPACT DESKTOP BREADCRUMB */}
+        <nav className="flex items-center gap-2 text-xs text-neutral-500 mb-5 select-none" aria-label="Breadcrumb">
+          <Link to="/" className="hover:text-black transition-colors">Home</Link>
+          <ChevronRight size={13} className="text-neutral-400" />
+          {product.category && (
+            <>
+              <Link to={`/category/${encodeURIComponent(product.category)}`} className="hover:text-black transition-colors capitalize">
+                {product.category}
+              </Link>
+              <ChevronRight size={13} className="text-neutral-400" />
+            </>
+          )}
+          {product.subcategory && (
+            <>
+              <span className="text-neutral-600 capitalize">{product.subcategory}</span>
+              <ChevronRight size={13} className="text-neutral-400" />
+            </>
+          )}
+          <span className="text-neutral-900 font-semibold truncate max-w-[280px] lg:max-w-[420px]">
+            {product.name}
+          </span>
+        </nav>
+
+        {/* 2. MAIN TWO-COLUMN PRODUCT CARD CONTAINER */}
+        <div className="grid grid-cols-12 gap-8 xl:gap-12 items-start bg-white rounded-3xl p-6 xl:p-8 border border-neutral-200/70 shadow-xs mb-8">
+          
+          {/* LEFT COLUMN: PRODUCT IMAGE GALLERY (~55% width) */}
+          <div className="col-span-12 md:col-span-7 xl:col-span-7">
+            <ProductImageGallery
+              images={displayImages}
+              selectedImageIndex={selectedImageIndex}
+              onSelectImage={handleSelectImage}
+              productName={product.name}
+              favorited={favorited}
+              onToggleWishlist={() => toggleWishlist(product.id)}
+              onShare={handleShare}
+              parsedVideo={parsedVideo}
+              isVideoActive={isVideoActive}
+              onToggleVideo={setIsVideoActive}
+            />
+          </div>
+
+          {/* RIGHT COLUMN: PRODUCT INFO & PURCHASE CONTROLS (~45% width) */}
+          <div className="col-span-12 md:col-span-5 xl:col-span-5 space-y-4">
+            
+            {/* Badges Row: Premium Quality & Discount */}
+            <div className="flex items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#EEF4FF] text-[#2563EB] border border-[#D0E2FF]">
+                <Crown size={13} className="fill-[#2563EB]" /> Premium Quality
+              </span>
+              {discountPct > 0 && (
+                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-[#FFF0E6] text-[#FF6A1A]">
+                  {discountPct}% ছাড়
+                </span>
+              )}
+            </div>
+
+            {/* Product Title */}
+            <div>
+              <h1 className="text-2xl xl:text-3xl font-extrabold text-neutral-900 tracking-tight leading-tight">
+                {product.name}
+              </h1>
+              {product.material && (
+                <p className="text-sm font-medium text-neutral-500 mt-1">
+                  উপাদান: {product.material}
+                </p>
+              )}
+            </div>
+
+            {/* Ratings & Review summary */}
+            <div className="flex items-center gap-2">
+              <div className="flex items-center text-[#F59E0B]">
+                {[...Array(5)].map((_, i) => (
+                  <Star 
+                    key={i} 
+                    size={16} 
+                    className={
+                      reviewSummary.avgRating >= i + 1 
+                        ? "fill-[#F59E0B] text-[#F59E0B]" 
+                        : (reviewSummary.avgRating > i ? "fill-[#F59E0B]/50 text-[#F59E0B]" : "text-neutral-300")
+                    } 
+                  />
+                ))}
+              </div>
+              {reviewSummary.totalCount > 0 ? (
+                <span className="text-sm font-bold text-neutral-800">
+                  {reviewSummary.avgRating.toFixed(1)} <span className="text-neutral-500 font-normal">({reviewSummary.totalCount} রিভিউ)</span>
+                </span>
+              ) : (
+                <span className="text-xs font-medium text-neutral-400">
+                  (০ রিভিউ - প্রথম রিভিউ দিন)
+                </span>
+              )}
+            </div>
+
+            {/* Pricing Section */}
+            <div className="flex items-baseline gap-3 pt-1">
+              <span className="text-3xl xl:text-4xl font-extrabold text-[#4F39F6] tracking-tight">
+                {formatPrice(product.price || 0)}
+              </span>
+              {product.comparePrice && product.comparePrice > product.price && (
+                <span className="text-lg text-neutral-400 line-through font-semibold">
+                  {formatPrice(product.comparePrice)}
+                </span>
+              )}
+              {discountPct > 0 && (
+                <span className="bg-[#FFE6EC] text-[#FF2D55] text-xs font-black px-2.5 py-1 rounded-full">
+                  {discountPct}% ছাড়
+                </span>
+              )}
+            </div>
+
+            <div className="border-t border-neutral-100 my-2" />
+
+            {/* Colour Variant Selection */}
+            {colors.length > 0 && (
+              <div className="space-y-2">
+                <div className="text-sm font-bold text-neutral-900 flex items-center gap-1.5">
+                  <span>Colour / রং:</span>
+                  <span className="text-[#5B46E8] font-bold">{selectedColor}</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-3">
+                  {colors.map((c, idx) => {
+                    const isSelected = selectedColor === c;
+                    const swatch = getColorSwatch(c);
+                    return (
+                      <button
+                        key={c}
+                        type="button"
+                        title={c}
+                        aria-label={c}
+                        onClick={() => handleColorChange(c, idx)}
+                        className={clsx(
+                          "w-9 h-9 rounded-full flex items-center justify-center transition-all cursor-pointer relative",
+                          isSelected
+                            ? "ring-2 ring-offset-2 ring-[#5B46E8] scale-110 shadow-xs"
+                            : "hover:scale-105 opacity-90 hover:opacity-100 border border-black/10 shadow-2xs"
+                        )}
+                        style={{ backgroundColor: swatch.hex }}
+                      >
+                        {isSelected && (
+                          <Check
+                            size={16}
+                            strokeWidth={3}
+                            className={swatch.isLight ? "text-neutral-900" : "text-white"}
+                          />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Size Variant Selection */}
+            {sizes.length > 0 && (
+              <div className="space-y-2 pt-1">
+                <div className="flex items-center justify-between">
+                  <div className="text-sm font-bold text-neutral-900">
+                    সাইজ: <span className="text-[#5B46E8] font-semibold">{selectedSize}</span>
+                  </div>
+                  <button
+                    onClick={() => setIsSizeGuideOpen(true)}
+                    className="text-xs font-bold text-[#4F39F6] hover:underline flex items-center gap-1 cursor-pointer"
+                  >
+                    <Ruler size={13} />
+                    <span>সাইজ গাইড</span>
+                  </button>
+                </div>
+                <div className="flex flex-wrap gap-2.5">
+                  {sizes.map((sz) => {
+                    const isSelected = selectedSize === sz;
+                    return (
+                      <button
+                        key={sz}
+                        onClick={() => setSelectedSize(sz)}
+                        className={clsx(
+                          "min-w-12 h-10 px-3.5 rounded-xl text-sm font-bold flex items-center justify-center transition-all cursor-pointer",
+                          isSelected
+                            ? "border-2 border-[#5B46E8] bg-[#F5F3FF] text-[#5B46E8] shadow-2xs"
+                            : "border border-neutral-200 bg-white text-neutral-700 hover:border-neutral-300"
+                        )}
+                      >
+                        {sz}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Quantity Selector */}
+            <div className="space-y-2 pt-1">
+              <div className="text-sm font-bold text-neutral-900">পরিমাণ (Quantity)</div>
+              <div className="h-11 w-32 rounded-xl border border-neutral-200 bg-white flex items-center justify-between px-3">
+                <button
+                  type="button"
+                  onClick={() => setQuantity((prev) => Math.max(1, prev - 1))}
+                  className="w-7 h-7 rounded-lg flex items-center justify-center text-base font-bold text-neutral-600 hover:bg-neutral-100 active:scale-95 transition-colors cursor-pointer"
+                  aria-label="Decrease quantity"
+                >
+                  −
+                </button>
+                <span className="font-bold text-base text-neutral-900">{quantity}</span>
+                <button
+                  type="button"
+                  onClick={() => setQuantity((prev) => Math.min(99, prev + 1))}
+                  className="w-7 h-7 rounded-lg flex items-center justify-center text-base font-bold text-neutral-600 hover:bg-neutral-100 active:scale-95 transition-colors cursor-pointer"
+                  aria-label="Increase quantity"
+                >
+                  +
+                </button>
+              </div>
+            </div>
+
+            {/* Action Buttons: Add to Cart & Buy Now */}
+            <div className="grid grid-cols-2 gap-3 pt-2">
+              <button
+                type="button"
+                onClick={handleAddToCart}
+                className="h-12 rounded-xl bg-[#6B46C1] hover:bg-[#5B3CC4] active:scale-[0.98] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer"
+              >
+                <ShoppingBag size={18} strokeWidth={2.4} />
+                <span>কার্টে যোগ করুন</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleBuyNow}
+                className="relative overflow-hidden h-12 rounded-xl bg-gradient-to-r from-[#FF0844] via-[#FF3B30] to-[#FF6A00] hover:brightness-105 active:scale-[0.98] text-white font-black text-sm flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer"
+              >
+                <Flame size={18} className="text-yellow-300 fill-yellow-400 animate-bounce" />
+                <span className="font-black tracking-wide">এখনই কিনুন</span>
+              </button>
+            </div>
+
+            {/* WhatsApp Order Button */}
+            <button
+              type="button"
+              onClick={handleWhatsAppOrder}
+              className="w-full h-10 rounded-xl bg-emerald-50 hover:bg-emerald-100/90 border border-emerald-500/30 text-emerald-800 font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all cursor-pointer shadow-2xs"
+            >
+              <MessageCircle size={17} className="text-emerald-600 fill-emerald-600" />
+              <span>হোয়াটসঅ্যাপে সরাসরি অর্ডার করুন</span>
+            </button>
+
+            {/* 3 Reassurance blocks */}
+            <div className="grid grid-cols-3 gap-2 bg-[#FAF9FF] border border-purple-100/70 rounded-2xl p-3.5 pt-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-full bg-purple-100/80 flex items-center justify-center shrink-0">
+                  <Truck size={16} className="text-[#5B46E8]" />
+                </div>
+                <div>
+                  <div className="text-xs font-bold text-neutral-900 leading-tight">ক্যাশ অন ডেলিভারি</div>
+                  <div className="text-[11px] text-neutral-500">পণ্য পেয়ে পরিশোধ</div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2.5 border-x border-purple-100/80 px-2">
+                <div className="w-8 h-8 rounded-full bg-purple-100/80 flex items-center justify-center shrink-0">
+                  <Clock size={16} className="text-[#5B46E8]" />
+                </div>
+                <div>
+                  <div className="text-xs font-bold text-neutral-900 leading-tight">৭ দিন রিটার্ন</div>
+                  <div className="text-[11px] text-neutral-500">সহজ এক্সচেঞ্জ</div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2.5 pl-1">
+                <div className="w-8 h-8 rounded-full bg-pink-100/80 flex items-center justify-center shrink-0">
+                  <ShieldCheck size={16} className="text-[#E11D48]" />
+                </div>
+                <div>
+                  <div className="text-xs font-bold text-neutral-900 leading-tight">১০০% নিরাপদ</div>
+                  <div className="text-[11px] text-neutral-500">সুরক্ষিত পেমেন্ট</div>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        {/* 3. PRODUCT DESCRIPTION & DETAILS TABS SECTION */}
+        <div className="bg-white rounded-3xl p-6 xl:p-8 border border-neutral-200/70 shadow-xs mb-10">
+          {/* Tabs Navigation Header */}
+          <div className="flex items-center gap-8 border-b border-neutral-200 pb-3 mb-6">
+            <button
+              onClick={() => setActiveDesktopTab('details')}
+              className={`text-base font-bold pb-3 -mb-3.5 transition-all relative cursor-pointer ${
+                activeDesktopTab === 'details'
+                  ? 'text-[#5B46E8] border-b-2 border-[#5B46E8]'
+                  : 'text-neutral-500 hover:text-neutral-900'
+              }`}
+            >
+              Product Details (পণ্যের বিবরণ)
+            </button>
+            {activeSpecifications.length > 0 && (
+              <button
+                onClick={() => setActiveDesktopTab('specs')}
+                className={`text-base font-bold pb-3 -mb-3.5 transition-all relative cursor-pointer ${
+                  activeDesktopTab === 'specs'
+                    ? 'text-[#5B46E8] border-b-2 border-[#5B46E8]'
+                    : 'text-neutral-500 hover:text-neutral-900'
+                }`}
+              >
+                Specifications (স্পেসিফিকেশন)
+              </button>
+            )}
+            <button
+              onClick={() => setActiveDesktopTab('shipping')}
+              className={`text-base font-bold pb-3 -mb-3.5 transition-all relative cursor-pointer ${
+                activeDesktopTab === 'shipping'
+                  ? 'text-[#5B46E8] border-b-2 border-[#5B46E8]'
+                  : 'text-neutral-500 hover:text-neutral-900'
+              }`}
+            >
+              Delivery & Returns (ডেলিভারি ও রিটার্ন)
+            </button>
+          </div>
+
+          {/* Active Tab Content */}
+          <div>
+            {activeDesktopTab === 'details' && (
+              <div className="space-y-6">
+                <div className="text-neutral-700 leading-relaxed whitespace-pre-line text-sm md:text-base">
+                  {product.description || 'পণ্যের বিস্তারিত বিবরণ শীঘ্রই যুক্ত করা হবে।'}
+                </div>
+                
+                {/* Desktop Product Video Demo (if available) */}
+                {parsedVideo && (
+                  <div className="mt-6 pt-6 border-t border-neutral-100">
+                    <h4 className="text-sm font-bold text-neutral-900 mb-3 flex items-center gap-2">
+                      <Video size={16} className="text-rose-500" /> প্রোডাক্ট ভিডিও ডেমো
+                    </h4>
+                    <div className="max-w-2xl aspect-video rounded-2xl overflow-hidden bg-black border border-neutral-200 shadow-xs">
+                      {parsedVideo.type === 'youtube' || parsedVideo.type === 'vimeo' ? (
+                        <iframe
+                          src={parsedVideo.embedUrl}
+                          title={product.name}
+                          className="w-full h-full border-0"
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                          allowFullScreen
+                        />
+                      ) : (
+                        <video src={parsedVideo.embedUrl} controls className="w-full h-full object-contain" />
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {activeDesktopTab === 'specs' && activeSpecifications.length > 0 && (
+              <div className="max-w-2xl divide-y divide-neutral-100 border border-neutral-200/80 rounded-2xl overflow-hidden">
+                {activeSpecifications.map((spec, idx) => (
+                  <div key={idx} className="flex justify-between py-3 px-4 bg-white even:bg-neutral-50/50 text-sm">
+                    <span className="text-neutral-500 font-medium">{spec.label}</span>
+                    <span className="font-bold text-neutral-900">{spec.value}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {activeDesktopTab === 'shipping' && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-3xl text-sm">
+                <div className="bg-neutral-50 rounded-2xl p-4 border border-neutral-200/80 space-y-2">
+                  <div className="font-bold text-neutral-900 flex items-center gap-2">
+                    <Truck size={16} className="text-[#5B46E8]" /> ডেলিভারি নিয়মাবলী
+                  </div>
+                  <p className="text-neutral-600 leading-relaxed text-xs sm:text-sm">
+                    • ঢাকা সিটির ভিতরে: ২৪–৪৮ ঘণ্টার মধ্যে ডেলিভারি (চার্জ ৭০ টাকা)।<br />
+                    • ঢাকা সিটির বাইরে: ৩–৫ কার্যদিবসের মধ্যে ডেলিভারি (চার্জ ১৩০ টাকা)।<br />
+                    • হোম ডেলিভারি এবং ক্যাশ অন ডেলিভারি (COD) সুবিধা রয়েছে।
+                  </p>
+                </div>
+                <div className="bg-neutral-50 rounded-2xl p-4 border border-neutral-200/80 space-y-2">
+                  <div className="font-bold text-neutral-900 flex items-center gap-2">
+                    <Clock size={16} className="text-[#5B46E8]" /> রিটার্ন ও এক্সচেঞ্জ পলিসি
+                  </div>
+                  <p className="text-neutral-600 leading-relaxed text-xs sm:text-sm">
+                    • পণ্য হাতে পাওয়ার পর ৭ দিনের মধ্যে সহজ এক্সচেঞ্জ সুবিধা পাবেন।<br />
+                    • পণ্যে ত্রুটি বা সাইজ সমস্যা থাকলে আমাদের হেল্পলাইনে অথবা হোয়াটসঅ্যাপে যোগাযোগ করুন।
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* 4. RELATED PRODUCTS GRID (4-5 PER ROW ON DESKTOP) */}
+        {relatedProducts.length > 0 && (
+          <div className="space-y-4 mb-10">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xl font-bold text-neutral-900">
+                You May Also Like (সম্পর্কিত পণ্য)
+              </h3>
+              <Link to="/shop" className="text-sm font-bold text-[#5B46E8] hover:underline flex items-center gap-1">
+                <span>সব দেখুন</span>
+                <ChevronRight size={16} />
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 lg:gap-5">
+              {relatedProducts.map((item) => {
+                const itemId = item.id;
+                const itemImg = item.images?.[0] || item.image || '';
+                const itemPrice = item.price || 0;
+                const itemWishlisted = isWishlisted(itemId);
+                const itemDiscount = calculateDiscount(item) || 0;
+
+                return (
+                  <div
+                    key={itemId}
+                    onClick={() => {
+                      navigate(getProductPath(item));
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="bg-white rounded-2xl border border-neutral-200/80 p-3 shadow-2xs hover:shadow-md transition-all cursor-pointer relative group flex flex-col justify-between"
+                  >
+                    {/* Heart Wishlist Button on top-right */}
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleWishlist(itemId);
+                      }}
+                      className="absolute top-4 right-4 z-10 w-7 h-7 rounded-full bg-white/90 backdrop-blur-xs shadow-xs flex items-center justify-center text-neutral-400 hover:text-pink-500 transition-colors"
+                      aria-label="Wishlist"
+                    >
+                      <Heart size={14} className={itemWishlisted ? "text-pink-500 fill-pink-500" : ""} />
+                    </button>
+
+                    {/* Square Product Image */}
+                    <div className="w-full aspect-square rounded-xl overflow-hidden bg-[#F8F7FC] mb-2.5 flex items-center justify-center p-2 relative">
+                      {itemImg ? (
+                        <img 
+                          src={itemImg} 
+                          alt={item.name} 
+                          className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300" 
+                          loading="lazy"
+                        />
+                      ) : (
+                        <div className="text-xs text-neutral-400 font-medium">No image</div>
+                      )}
+                    </div>
+
+                    {/* Product Name & Pricing */}
+                    <div className="space-y-1">
+                      <div className="text-sm font-semibold text-neutral-800 line-clamp-1 group-hover:text-[#5B46E8] transition-colors">
+                        {item.name}
+                      </div>
+
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-base font-extrabold text-neutral-950">
+                          ৳ {formatPrice(itemPrice)}
+                        </span>
+                        {item.comparePrice && item.comparePrice > itemPrice && (
+                          <span className="text-xs text-neutral-400 line-through">
+                            ৳ {formatPrice(item.comparePrice)}
+                          </span>
+                        )}
+                        {itemDiscount > 0 && (
+                          <span className="text-[10px] font-bold text-[#FF2D55] bg-[#FFE6EC] px-1.5 py-0.5 rounded-full">
+                            {itemDiscount}% off
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* 5. CUSTOMER REVIEWS (GENUINE FULL-WIDTH DESKTOP SECTION) */}
+        <div className="bg-white rounded-3xl p-6 xl:p-8 border border-neutral-200/70 shadow-xs mb-10">
+          <ProductReviews 
+            productId={product.id} 
+            productName={product.name} 
+            onRatingUpdate={(avg, count) => setReviewSummary({ avgRating: avg, totalCount: count })}
+          />
+        </div>
+
       </div>
 
       {/* STANDARD SIZE GUIDE MODAL (PORTALIZED FOR PERFECT CENTERING ABOVE ALL BARS) */}

@@ -77,15 +77,15 @@ export const ProductImageGallery: React.FC<ProductImageGalleryProps> = ({
   return (
     <div 
       id="product-image-gallery-section"
-      className="w-full bg-white p-2 sm:p-3.5 sm:rounded-t-[32px] sm:border-x sm:border-t border-neutral-100 select-none"
+      className="w-full bg-white p-2 sm:p-3.5 md:p-0 sm:rounded-t-[32px] md:rounded-none sm:border-x sm:border-t md:border-none border-neutral-100 select-none"
     >
-      <div className="flex items-start gap-2 sm:gap-3 w-full">
+      <div className="flex items-start gap-2 sm:gap-3 md:gap-4 w-full">
         
         {/* ========================================================= */}
         {/* 1. LEFT COLUMN: VERTICAL THUMBNAIL GALLERY                */}
         {/* ========================================================= */}
         <div 
-          className="w-13 sm:w-15 shrink-0 flex flex-col gap-2 sm:gap-2.5 max-h-[380px] sm:max-h-[460px] overflow-y-auto no-scrollbar py-0.5"
+          className="w-13 sm:w-15 md:w-18 lg:w-20 shrink-0 flex flex-col gap-2 sm:gap-2.5 md:gap-3 max-h-[380px] sm:max-h-[460px] md:max-h-[560px] overflow-y-auto no-scrollbar py-0.5"
           onTouchStart={(e) => e.stopPropagation()}
           onTouchMove={(e) => e.stopPropagation()}
         >
@@ -100,7 +100,7 @@ export const ProductImageGallery: React.FC<ProductImageGalleryProps> = ({
                   if (onToggleVideo) onToggleVideo(false);
                 }}
                 className={clsx(
-                  "w-13 h-13 sm:w-15 sm:h-15 aspect-square rounded-[14px] sm:rounded-[16px] overflow-hidden p-1 transition-all duration-200 cursor-pointer relative shrink-0 flex items-center justify-center",
+                  "w-13 h-13 sm:w-15 sm:h-15 md:w-18 md:h-18 lg:w-20 lg:h-20 aspect-square rounded-[14px] sm:rounded-[16px] md:rounded-[18px] overflow-hidden p-1 transition-all duration-200 cursor-pointer relative shrink-0 flex items-center justify-center",
                   isActive
                     ? "border-2 border-[#5B46E8] ring-2 ring-[#5B46E8]/20 bg-white shadow-xs scale-[1.02] z-10"
                     : "border border-neutral-200/90 bg-white hover:border-neutral-300 opacity-80 hover:opacity-100"
@@ -129,7 +129,7 @@ export const ProductImageGallery: React.FC<ProductImageGalleryProps> = ({
               type="button"
               onClick={() => onToggleVideo(true)}
               className={clsx(
-                "w-13 h-13 sm:w-15 sm:h-15 aspect-square rounded-[14px] sm:rounded-[16px] overflow-hidden p-0.5 transition-all duration-200 cursor-pointer relative shrink-0 flex items-center justify-center group",
+                "w-13 h-13 sm:w-15 sm:h-15 md:w-18 md:h-18 lg:w-20 lg:h-20 aspect-square rounded-[14px] sm:rounded-[16px] md:rounded-[18px] overflow-hidden p-0.5 transition-all duration-200 cursor-pointer relative shrink-0 flex items-center justify-center group",
                 isVideoActive
                   ? "border-2 border-[#5B46E8] ring-2 ring-[#5B46E8]/20 bg-white shadow-xs scale-[1.02] z-10"
                   : "border border-neutral-200/90 bg-white hover:border-neutral-300 opacity-80 hover:opacity-100"
@@ -148,7 +148,7 @@ export const ProductImageGallery: React.FC<ProductImageGalleryProps> = ({
                 <div className="w-full h-full bg-neutral-100 rounded-xl" />
               )}
               <div className="absolute inset-0 flex items-center justify-center bg-black/15 rounded-xl">
-                <div className="w-6 h-6 rounded-full bg-[#E11D48] text-white flex items-center justify-center group-hover:scale-110 transition-transform shadow-xs">
+                <div className="w-6 h-6 md:w-7 md:h-7 rounded-full bg-[#E11D48] text-white flex items-center justify-center group-hover:scale-110 transition-transform shadow-xs">
                   <Play size={10} className="fill-white translate-x-0.5" />
                 </div>
               </div>
@@ -163,7 +163,7 @@ export const ProductImageGallery: React.FC<ProductImageGalleryProps> = ({
           <div className="flex-1 min-w-0 flex flex-col items-center">
             {/* 1. Main Video Container: EXACT same outer dimensions & style as Photo Mode */}
             <div 
-              className="w-full relative aspect-square rounded-[22px] sm:rounded-[24px] overflow-hidden bg-[#F9FAFB] border border-neutral-200/50 shadow-xs flex items-center justify-center select-none"
+              className="w-full relative aspect-square rounded-[22px] sm:rounded-[24px] md:rounded-[28px] overflow-hidden bg-[#F9FAFB] border border-neutral-200/50 shadow-xs flex items-center justify-center select-none"
             >
               {/* Upper-Left: Floating "Premium Quality" Badge */}
               <div className="absolute top-2.5 sm:top-3 left-2.5 sm:left-3 z-20 bg-white/95 backdrop-blur-xs px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full shadow-xs border border-neutral-200/60 flex items-center gap-1.5 select-none pointer-events-none">
@@ -251,7 +251,7 @@ export const ProductImageGallery: React.FC<ProductImageGalleryProps> = ({
           /* PHOTO MODE: EXACT ORIGINAL SPECIFICATIONS (UNTOUCHED)     */
           /* ========================================================= */
           <div 
-            className="flex-1 min-w-0 relative aspect-square rounded-[22px] sm:rounded-[24px] overflow-hidden bg-[#F9FAFB] border border-neutral-200/50 shadow-xs flex items-center justify-center select-none touch-pan-y"
+            className="flex-1 min-w-0 relative aspect-square rounded-[22px] sm:rounded-[24px] md:rounded-[28px] overflow-hidden bg-[#F9FAFB] border border-neutral-200/50 shadow-xs flex items-center justify-center select-none touch-pan-y"
             onTouchStart={handleTouchStart}
             onTouchEnd={handleTouchEnd}
           >

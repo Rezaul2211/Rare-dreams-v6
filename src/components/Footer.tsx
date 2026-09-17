@@ -38,45 +38,50 @@ export const Footer = React.memo(function Footer() {
 
   return (
     <>
-      <footer className="bg-neutral-900 text-white pt-12 pb-20 md:pb-10 mt-auto border-t border-neutral-800 font-sans">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
+      <footer className="bg-neutral-900 md:bg-white text-white md:text-neutral-700 pt-10 pb-20 md:pb-8 mt-auto border-t border-neutral-800 md:border-neutral-200/80 font-sans">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8 md:space-y-10">
           
           {/* TOP SECTION: BRAND & LINKS GRID */}
           <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
             
-            {/* Brand Info & Social (Takes 1.5 columns on desktop) */}
-            <div className="md:col-span-2 space-y-5">
+            {/* Brand Info & Social */}
+            <div className="md:col-span-2 space-y-4">
               <Link to="/" onClick={scrollToTop} className="inline-block hover:opacity-90 transition-opacity">
-                <Logo variant="dark" size="lg" showText={true} />
+                <div className="md:hidden">
+                  <Logo variant="dark" size="lg" showText={true} />
+                </div>
+                <div className="hidden md:block">
+                  <Logo size="lg" showText={true} />
+                </div>
               </Link>
-              <p className="text-sm text-neutral-400 leading-relaxed max-w-sm">
-                Your trusted brand for exclusive fashion for men, women & kids. Style that defines you.
+              <p className="text-xs md:text-sm text-neutral-400 md:text-neutral-500 leading-relaxed max-w-sm">
+                Your style, our dream. Exclusive fashion for men, women & kids.
               </p>
               
               {/* Contact Information Inline */}
-              <div className="pt-2 space-y-2.5 text-sm text-neutral-300">
+              <div className="pt-1 space-y-2 text-xs md:text-sm text-neutral-300 md:text-neutral-600">
                  <p className="flex items-center gap-2">
-                   <Phone size={14} className="text-emerald-500/70 shrink-0"/> 
+                   <Phone size={14} className="text-emerald-500 shrink-0"/> 
                    <span>{config.helplineNumber || '01954710343'}</span>
                  </p>
                  <p className="flex items-center gap-2">
-                   <Mail size={14} className="text-emerald-500/70 shrink-0"/> 
+                   <Mail size={14} className="text-emerald-500 shrink-0"/> 
                    <span>{config.supportEmail || 'xmrezaul.karim998@gmail.com'}</span>
                  </p>
                  <p className="flex items-start gap-2 max-w-xs">
-                   <MapPin size={14} className="mt-0.5 text-emerald-500/70 shrink-0"/> 
+                   <MapPin size={14} className="mt-0.5 text-emerald-500 shrink-0"/> 
                    <span>{config.address || 'Level 4, Block B, Jamuna Future Park, Dhaka, Bangladesh'}</span>
                  </p>
               </div>
 
               {/* Social Icons */}
-              <div className="flex items-center space-x-3 pt-4">
+              <div className="flex items-center space-x-3 pt-2">
                 {/* Facebook */}
                 <a 
                   href={config.facebookUrl || "https://facebook.com"} 
                   target="_blank" 
                   rel="noopener noreferrer"
-                  className="w-9 h-9 rounded-full bg-neutral-800 border border-neutral-700 hover:border-neutral-500 hover:text-white text-neutral-400 flex items-center justify-center transition-all"
+                  className="w-8 h-8 md:w-9 md:h-9 rounded-full bg-neutral-800 md:bg-neutral-100 border border-neutral-700 md:border-neutral-200 hover:border-neutral-500 md:hover:border-neutral-400 text-neutral-400 md:text-neutral-600 hover:text-white md:hover:text-black flex items-center justify-center transition-all"
                   title="Facebook"
                 >
                   <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
@@ -88,7 +93,7 @@ export const Footer = React.memo(function Footer() {
                   href={config.instagramUrl || "https://instagram.com"} 
                   target="_blank" 
                   rel="noopener noreferrer"
-                  className="w-9 h-9 rounded-full bg-neutral-800 border border-neutral-700 hover:border-neutral-500 hover:text-white text-neutral-400 flex items-center justify-center transition-all"
+                  className="w-8 h-8 md:w-9 md:h-9 rounded-full bg-neutral-800 md:bg-neutral-100 border border-neutral-700 md:border-neutral-200 hover:border-neutral-500 md:hover:border-neutral-400 text-neutral-400 md:text-neutral-600 hover:text-white md:hover:text-black flex items-center justify-center transition-all"
                   title="Instagram"
                 >
                   <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
@@ -100,7 +105,7 @@ export const Footer = React.memo(function Footer() {
                   href={config.tiktokUrl || "https://tiktok.com"} 
                   target="_blank" 
                   rel="noopener noreferrer"
-                  className="w-9 h-9 rounded-full bg-neutral-800 border border-neutral-700 hover:border-neutral-500 hover:text-white text-neutral-400 flex items-center justify-center transition-all"
+                  className="w-8 h-8 md:w-9 md:h-9 rounded-full bg-neutral-800 md:bg-neutral-100 border border-neutral-700 md:border-neutral-200 hover:border-neutral-500 md:hover:border-neutral-400 text-neutral-400 md:text-neutral-600 hover:text-white md:hover:text-black flex items-center justify-center transition-all"
                   title="TikTok"
                 >
                   <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
@@ -110,49 +115,62 @@ export const Footer = React.memo(function Footer() {
               </div>
             </div>
 
-            {/* SHOP LINKS */}
-            <div className="space-y-4 md:col-span-1">
-               <h4 className="text-pink-400 text-xs font-bold uppercase tracking-widest flex items-center gap-2">
-                 <ShoppingBag size={14} className="text-pink-500/70" /> SHOP
+            {/* QUICK LINKS */}
+            <div className="space-y-3.5 md:col-span-1">
+               <h4 className="text-pink-400 md:text-neutral-900 text-xs font-bold uppercase tracking-wider flex items-center gap-2">
+                 <ShoppingBag size={14} className="text-pink-500 md:text-neutral-700" /> Quick Links
                </h4>
-               <ul className="space-y-3 text-sm text-neutral-400">
-                 {categories.slice(0, 4).map((cat, idx) => (
-                    <li key={cat.id || idx}>
-                      <Link to={cat.link || `/category/${encodeURIComponent(cat.title)}`} onClick={scrollToTop} className="hover:text-white transition-colors">
-                        {translateCategory(cat.title, language)}
-                      </Link>
-                    </li>
-                  ))}
+               <ul className="space-y-2.5 text-xs md:text-sm text-neutral-400 md:text-neutral-600">
+                 <li>
+                   <Link to="/" onClick={scrollToTop} className="hover:text-white md:hover:text-black transition-colors">
+                     Home
+                   </Link>
+                 </li>
+                 <li>
+                   <Link to="/category/Women" onClick={scrollToTop} className="hover:text-white md:hover:text-black transition-colors">
+                     Women
+                   </Link>
+                 </li>
+                 <li>
+                   <Link to="/category/Men" onClick={scrollToTop} className="hover:text-white md:hover:text-black transition-colors">
+                     Men
+                   </Link>
+                 </li>
+                 <li>
+                   <Link to="/category/Kids" onClick={scrollToTop} className="hover:text-white md:hover:text-black transition-colors">
+                     Kids
+                   </Link>
+                 </li>
+                 <li>
+                   <Link to="/category/Footwear" onClick={scrollToTop} className="hover:text-white md:hover:text-black transition-colors">
+                     Footwear
+                   </Link>
+                 </li>
                </ul>
             </div>
 
-            {/* SUPPORT & POLICIES */}
-            <div className="space-y-4 md:col-span-1">
-               <h4 className="text-emerald-400 text-xs font-bold uppercase tracking-widest flex items-center gap-2">
-                 <Headphones size={14} className="text-emerald-500/70" /> SUPPORT
+            {/* SUPPORT & HELP */}
+            <div className="space-y-3.5 md:col-span-1">
+               <h4 className="text-emerald-400 md:text-neutral-900 text-xs font-bold uppercase tracking-wider flex items-center gap-2">
+                 <Headphones size={14} className="text-emerald-500 md:text-neutral-700" /> Help & Support
                </h4>
-               <ul className="space-y-3 text-sm text-neutral-400">
+               <ul className="space-y-2.5 text-xs md:text-sm text-neutral-400 md:text-neutral-600">
                   <li>
-                    <Link to="/track-order" onClick={scrollToTop} className="hover:text-white transition-colors flex items-center gap-1.5 font-medium text-emerald-400">
+                    <Link to="/track-order" onClick={scrollToTop} className="hover:text-white md:hover:text-black transition-colors flex items-center gap-1.5 font-medium text-emerald-400 md:text-neutral-800">
                       <span>Track Order (অর্ডার ট্র্যাক)</span>
                     </Link>
                   </li>
                   <li>
-                    <Link to="/contact" onClick={scrollToTop} className="hover:text-white transition-colors">Contact Us</Link>
+                    <Link to="/contact" onClick={scrollToTop} className="hover:text-white md:hover:text-black transition-colors">Contact Us</Link>
                   </li>
                   <li>
-                    <Link to="/returns" onClick={scrollToTop} className="hover:text-white transition-colors">Returns & Refunds</Link>
+                    <Link to="/returns" onClick={scrollToTop} className="hover:text-white md:hover:text-black transition-colors">Returns & Refunds</Link>
                   </li>
                   <li>
-                    <Link to="/privacy" onClick={scrollToTop} className="hover:text-white transition-colors">Privacy Policy</Link>
+                    <Link to="/privacy" onClick={scrollToTop} className="hover:text-white md:hover:text-black transition-colors">Privacy Policy</Link>
                   </li>
                   <li>
-                    <Link to="/terms" onClick={scrollToTop} className="hover:text-white transition-colors">Terms & Conditions</Link>
-                  </li>
-                  <li>
-                    <Link to="/license" onClick={scrollToTop} className="hover:text-white transition-colors flex items-center gap-1">
-                      Trade License
-                    </Link>
+                    <Link to="/terms" onClick={scrollToTop} className="hover:text-white md:hover:text-black transition-colors">Terms & Conditions</Link>
                   </li>
                </ul>
             </div>
@@ -160,21 +178,21 @@ export const Footer = React.memo(function Footer() {
           </div>
 
           {/* BOTTOM COPYRIGHT & PAYMENTS */}
-          <div className="pt-8 border-t border-neutral-800 flex flex-col md:flex-row items-center justify-between gap-6">
+          <div className="pt-6 border-t border-neutral-800 md:border-neutral-200 flex flex-col md:flex-row items-center justify-between gap-4">
              
              {/* Copyright & License */}
-             <div className="text-center md:text-left space-y-1.5 order-3 md:order-1">
-                <p className="text-neutral-400 text-[11px]">
+             <div className="text-center md:text-left space-y-1 order-3 md:order-1">
+                <p className="text-neutral-400 md:text-neutral-500 text-[11px] md:text-xs">
                   © {new Date().getFullYear()} Rare Dreams. All rights reserved.
                 </p>
-                <p className="text-[10px] text-neutral-500">
+                <p className="text-[10px] text-neutral-500 md:text-neutral-400">
                   Trade License No: {config.tradeLicenseNo || 'TRAD/DNCC/012984/2026'}
                 </p>
              </div>
 
              {/* SSL Badge */}
-             <div className="flex items-center gap-2 border border-emerald-900/50 bg-emerald-900/10 text-emerald-400 px-3 py-2 rounded-lg order-2 md:order-2">
-                <ShieldCheck size={18} className="shrink-0" />
+             <div className="flex items-center gap-2 border border-emerald-900/50 md:border-emerald-200 bg-emerald-900/10 md:bg-emerald-50 text-emerald-400 md:text-emerald-700 px-3 py-1.5 rounded-lg order-2 md:order-2">
+                <ShieldCheck size={16} className="shrink-0" />
                 <div className="text-left">
                    <p className="text-[10px] font-bold tracking-wide leading-none mb-0.5">SSL SECURED</p>
                    <p className="text-[9px] opacity-80 leading-none">100% protected</p>
@@ -183,23 +201,18 @@ export const Footer = React.memo(function Footer() {
 
              {/* Payment Icons */}
              <div className="flex flex-wrap items-center justify-center gap-2 order-1 md:order-3">
-               {/* bKash Text Placeholder */}
                <div className="bg-white rounded border border-neutral-200 flex items-center justify-center h-[26px] w-[50px] overflow-hidden">
                  <span className="text-[#E2136E] font-bold text-[10px] tracking-tight">bKash</span>
                </div>
-               {/* Nagad Text Placeholder */}
                <div className="bg-white rounded border border-neutral-200 flex items-center justify-center h-[26px] w-[50px] overflow-hidden">
                  <span className="text-[#ED1C24] font-bold text-[10px] tracking-tight">Nagad</span>
                </div>
-               {/* Rocket */}
                <div className="bg-[#8A2461] rounded flex items-center justify-center h-[26px] w-[50px] text-white font-bold text-[10px] tracking-wide">
                  Rocket
                </div>
-               {/* Visa Placeholder */}
                <div className="bg-white rounded border border-neutral-200 flex items-center justify-center h-[26px] w-[50px]">
                  <span className="text-[#1A1F71] font-bold text-[10px] italic">VISA</span>
                </div>
-               {/* Mastercard Placeholder */}
                <div className="bg-white rounded border border-neutral-200 flex items-center justify-center h-[26px] w-[50px]">
                   <div className="flex">
                     <div className="w-2.5 h-2.5 rounded-full bg-[#EB001B] opacity-80 mix-blend-multiply"></div>
