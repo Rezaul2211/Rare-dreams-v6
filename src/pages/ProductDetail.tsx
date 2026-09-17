@@ -32,6 +32,8 @@ import { motion } from 'motion/react';
 import { clsx } from 'clsx';
 import { ProductDetailSkeleton } from '../components/ProductDetailSkeleton';
 import { ProductReviews } from '../components/ProductReviews';
+import { ProductDescription } from '../components/ProductDescription';
+import { ProductImageGallery } from '../components/ProductImageGallery';
 import SEO from '../components/SEO';
 import { calculateDiscount, formatPrice, parseVideoEmbedUrl } from '../utils/productUtils';
 import { getColorSwatch } from '../utils/colorUtils';
@@ -463,220 +465,20 @@ ${selectedColor ? `🎨 রং: ${selectedColor}\n` : ''}${selectedSize ? `📏 
       <div className="max-w-md sm:max-w-xl md:max-w-2xl mx-auto px-0 sm:px-4 sm:py-3">
         
         {/* ========================================================= */}
-        {/* TOP 3D SHOWCASE SECTION                                   */}
+        {/* PRODUCT IMAGE GALLERY SECTION (Reference Image Match)     */}
         {/* ========================================================= */}
-        <div className="relative w-full overflow-hidden bg-gradient-to-b from-[#EBE6FF] via-[#F4F1FE] to-white sm:rounded-t-[32px] sm:border-x sm:border-t border-purple-100/80 pt-3 pb-4 select-none">
-          
-          {/* Top Floating Action Bar */}
-          <div className="flex items-center justify-between px-3.5 sm:px-4 relative z-30 pointer-events-auto mb-1">
-            {/* Back Button */}
-            <button
-              onClick={() => navigate(-1)}
-              aria-label="Back"
-              className="w-9 h-9 rounded-full bg-white shadow-xs border border-neutral-200 flex items-center justify-center text-neutral-700 hover:text-black active:scale-90 transition-all cursor-pointer"
-            >
-              <ChevronLeft size={20} />
-            </button>
-
-            <div className="flex items-center gap-2">
-              {/* Share */}
-              <button
-                onClick={handleShare}
-                aria-label="Share"
-                className="w-9 h-9 rounded-full bg-white shadow-xs border border-neutral-200 flex items-center justify-center text-neutral-700 hover:text-black active:scale-90 transition-all cursor-pointer"
-              >
-                <Share2 size={17} />
-              </button>
-              {/* Favorite */}
-              <button
-                onClick={() => product && toggleWishlist(product.id)}
-                aria-label="Wishlist"
-                className={clsx(
-                  "w-9 h-9 rounded-full shadow-xs border flex items-center justify-center active:scale-90 transition-all cursor-pointer",
-                  favorited
-                    ? "bg-rose-50 border-rose-200 text-rose-500"
-                    : "bg-white border-neutral-200 text-neutral-700 hover:text-black"
-                )}
-              >
-                <Heart size={17} className={favorited ? "fill-rose-500" : ""} />
-              </button>
-            </div>
-          </div>
-
-          {/* Vertical Thumbnail Column (Left Side) - Multi-Image Album Gallery & Video Tab */}
-          {(displayImages.length > 1 || parsedVideo) && !isVideoActive && (
-            <div 
-              onTouchStart={(e) => e.stopPropagation()}
-              onTouchMove={(e) => e.stopPropagation()}
-              className="absolute top-12 left-2.5 sm:left-3.5 z-30 flex flex-col gap-1.5 max-h-[230px] sm:max-h-[290px] overflow-y-auto no-scrollbar p-1 bg-white/85 backdrop-blur-md rounded-2xl border border-white/90 shadow-md"
-            >
-              {displayImages.map((img, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => handleSelectImage(idx)}
-                  className={clsx(
-                    "w-11 h-11 sm:w-12 sm:h-12 rounded-xl overflow-hidden bg-white shadow-2xs p-0.5 transition-all cursor-pointer shrink-0 relative",
-                    selectedImageIndex === idx && !isVideoActive
-                      ? "border-2 border-[#5B46E8] ring-2 ring-purple-300 scale-105 z-10"
-                      : "border border-neutral-200/90 opacity-75 hover:opacity-100"
-                  )}
-                  title={`ছবি ${idx + 1}`}
-                >
-                  <img
-                    src={img}
-                    alt={`Thumbnail ${idx + 1}`}
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover rounded-lg"
-                    loading="lazy"
-                  />
-                  {selectedImageIndex === idx && !isVideoActive && (
-                    <span className="absolute bottom-0.5 right-0.5 w-2 h-2 bg-[#5B46E8] rounded-full ring-1 ring-white" />
-                  )}
-                </button>
-              ))}
-
-              {/* Video Thumbnail Button if video is present */}
-              {parsedVideo && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsVideoActive(true);
-                  }}
-                  className={clsx(
-                    "w-11 h-11 sm:w-12 sm:h-12 rounded-xl overflow-hidden bg-gradient-to-br from-rose-500 to-red-600 text-white shadow-2xs p-0.5 transition-all cursor-pointer shrink-0 relative flex flex-col items-center justify-center gap-0.5 group",
-                    isVideoActive
-                      ? "border-2 border-[#5B46E8] ring-2 ring-purple-300 scale-105 z-10"
-                      : "border border-red-200 opacity-90 hover:opacity-100"
-                  )}
-                  title="প্রোডাক্ট ভিডিও দেখুন"
-                >
-                  <div className="w-5 h-5 rounded-full bg-white/20 flex items-center justify-center group-hover:scale-110 transition-transform">
-                    <Play size={10} className="fill-white translate-x-0.5" />
-                  </div>
-                  <span className="text-[8.5px] font-black leading-tight tracking-tight uppercase">ভিডিও</span>
-                  {isVideoActive && (
-                    <span className="absolute bottom-0.5 right-0.5 w-2 h-2 bg-[#5B46E8] rounded-full ring-1 ring-white" />
-                  )}
-                </button>
-              )}
-            </div>
-          )}
-
-          {/* 3D FLOATING PRODUCT PODIUM & STAGE */}
-          <div 
-            className="relative w-full h-[280px] sm:h-[350px] flex items-center justify-center px-4 touch-pan-y"
-          >
-            {/* Prev/Next Album Navigation Arrows (when not playing video) */}
-            {displayImages.length > 1 && !isVideoActive && (
-              <>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    const newIdx = (selectedImageIndex - 1 + displayImages.length) % displayImages.length;
-                    handleSelectImage(newIdx);
-                  }}
-                  className="absolute left-16 sm:left-20 top-1/2 -translate-y-1/2 z-30 w-8 h-8 sm:w-9 sm:h-9 bg-white/80 backdrop-blur-md hover:bg-white text-neutral-800 rounded-full shadow-md border border-white flex items-center justify-center cursor-pointer active:scale-95 transition-all"
-                  title="পূর্ববর্তী ছবি"
-                >
-                  <ChevronLeft size={18} />
-                </button>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    const newIdx = (selectedImageIndex + 1) % displayImages.length;
-                    handleSelectImage(newIdx);
-                  }}
-                  className="absolute right-3.5 sm:right-6 top-1/2 -translate-y-1/2 z-30 w-8 h-8 sm:w-9 sm:h-9 bg-white/80 backdrop-blur-md hover:bg-white text-neutral-800 rounded-full shadow-md border border-white flex items-center justify-center cursor-pointer active:scale-95 transition-all"
-                  title="পরবর্তী ছবি"
-                >
-                  <ChevronRight size={18} />
-                </button>
-              </>
-            )}
-            {/* Ambient Studio Lighting Glow */}
-            <div className="absolute w-64 h-64 sm:w-80 sm:h-80 rounded-full bg-radial from-purple-300/35 via-blue-200/20 to-transparent blur-2xl pointer-events-none" />
-
-            {/* Glowing 3D Podium Base */}
-            <div className="absolute bottom-2 w-[230px] sm:w-[300px] h-[54px] sm:h-[66px] flex items-center justify-center pointer-events-none">
-              {/* Soft Drop Shadow under podium */}
-              <div className="absolute -bottom-2 w-[200px] sm:w-[250px] h-5 bg-purple-950/15 rounded-[100%] blur-md" />
-              
-              {/* Podium 3D Ellipse Body */}
-              <div className="relative w-full h-full rounded-[100%] bg-gradient-to-b from-white via-[#F8F7FF] to-[#E2DEFA] shadow-[0_10px_24px_rgba(91,70,232,0.18)] border-2 border-white flex items-center justify-center">
-                {/* Glowing Neon Cyan/Violet LED Ring around podium */}
-                <div className="absolute inset-0 rounded-[100%] border-[2px] border-[#818CF8]/60 shadow-[0_0_15px_rgba(129,140,248,0.7)]" />
-                {/* Inner Stage Platform */}
-                <div className="w-[88%] h-[82%] rounded-[100%] bg-gradient-to-t from-[#ECE9FE] to-white/95 shadow-inner" />
-              </div>
-            </div>
-
-            {/* Center Content: Video Embed Player OR Floating Product Image */}
-            {isVideoActive && parsedVideo ? (
-              <div className="relative z-20 w-full max-w-[340px] sm:max-w-[440px] aspect-video rounded-2xl overflow-hidden shadow-2xl bg-black border-2 border-white/90 ring-4 ring-[#5B46E8]/20">
-                {/* Clean Back-to-Photos Button */}
-                <button
-                  type="button"
-                  onClick={() => setIsVideoActive(false)}
-                  className="absolute top-2 right-2 z-30 bg-black/75 hover:bg-black text-white text-[11px] font-bold px-2.5 py-1 rounded-full flex items-center gap-1 backdrop-blur-md border border-white/20 transition-all cursor-pointer shadow-lg active:scale-95"
-                  title="ছবির গ্যালারিতে ফিরে যান"
-                >
-                  <ImageIcon size={12} className="text-purple-300" />
-                  <span>ছবি দেখুন</span>
-                  <X size={12} className="text-neutral-400" />
-                </button>
-
-                {parsedVideo.type === 'youtube' || parsedVideo.type === 'vimeo' ? (
-                  <iframe
-                    src={parsedVideo.embedUrl}
-                    title={product?.name || "Product Video"}
-                    className="w-full h-full border-0"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                    allowFullScreen
-                  />
-                ) : (
-                  <video
-                    src={parsedVideo.embedUrl}
-                    controls
-                    autoPlay
-                    playsInline
-                    className="w-full h-full object-contain bg-black"
-                  >
-                    আপনার ব্রাউজারে ভিডিও প্লেব্যাক সাপোর্ট নেই।
-                  </video>
-                )}
-              </div>
-            ) : (
-              <motion.div
-                animate={{
-                  y: [0, -6, 0],
-                }}
-                transition={{
-                  duration: 4.2,
-                  repeat: Infinity,
-                  ease: "easeInOut",
-                }}
-                className="relative z-10 w-[230px] sm:w-[290px] h-[230px] sm:h-[280px] flex items-center justify-center p-1"
-              >
-                {activeImage ? (
-                  <img
-                    src={activeImage}
-                    alt={product.name}
-                    referrerPolicy="no-referrer"
-                    className="max-w-full max-h-full object-contain filter contrast-[1.03] transition-all duration-300 drop-shadow-[0_12px_22px_rgba(30,27,75,0.16)] rounded-xl select-none pointer-events-none"
-                    loading="eager"
-                  />
-                ) : (
-                  <div className="w-32 h-32 bg-purple-100 rounded-2xl flex items-center justify-center text-neutral-400 font-medium text-xs">
-                    কোন ছবি নেই
-                  </div>
-                )}
-              </motion.div>
-            )}
-          </div>
-        </div>
+        <ProductImageGallery
+          images={displayImages}
+          selectedImageIndex={selectedImageIndex}
+          onSelectImage={handleSelectImage}
+          productName={product.name}
+          favorited={favorited}
+          onToggleWishlist={() => toggleWishlist(product.id)}
+          onShare={handleShare}
+          parsedVideo={parsedVideo}
+          isVideoActive={isVideoActive}
+          onToggleVideo={setIsVideoActive}
+        />
 
         {/* ========================================================= */}
         {/* WHITE CARD CONTENT SHEET (Balanced & Clean)               */}
@@ -752,12 +554,8 @@ ${selectedColor ? `🎨 রং: ${selectedColor}\n` : ''}${selectedSize ? `📏 
             )}
           </div>
 
-          {/* Product Description */}
-          {product.description && (
-            <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed font-normal whitespace-pre-line">
-              {product.description}
-            </p>
-          )}
+          {/* Product Description Section */}
+          <ProductDescription product={product} />
 
           {/* COLOR SELECTION - PURE CIRCULAR SWATCHES ONLY (NO TEXT BADGES) */}
           {colors.length > 0 && (
