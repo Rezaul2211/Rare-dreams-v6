@@ -143,3 +143,43 @@ export function parseVideoEmbedUrl(url: string | null | undefined): {
     originalUrl: clean
   };
 }
+
+/**
+ * Resolves a product's clean, unique short code (e.g. 'RD001', 'RD002').
+ * Falls back cleanly to sku, code, or id.
+ */
+export function getProductCode(product: { code?: string; sku?: string; id: string } | string | null | undefined): string {
+  if (!product) return '';
+  if (typeof product === 'string') {
+    const clean = product.trim();
+    if (clean.startsWith('/p/')) return clean.replace('/p/', '').split('?')[0].split('#')[0];
+    if (clean.startsWith('/product/')) return clean.replace('/product/', '').split('?')[0].split('#')[0];
+    return clean;
+  }
+  const code = (product.code || '').trim();
+  if (code) return code;
+  const sku = (product.sku || '').trim();
+  if (sku) return sku;
+  return product.id || '';
+}
+
+/**
+ * Returns the short product route URL path (e.g. '/p/RD001').
+ */
+export function getProductPath(product: { code?: string; sku?: string; id: string } | string | null | undefined): string {
+  if (!product) return '/shop';
+  const code = getProductCode(product);
+  if (!code) return '/shop';
+  return `/p/${code}`;
+}
+
+/**
+ * Returns the full public canonical share URL for a product.
+ * Example: https://raredreams.pages.dev/p/RD001
+ */
+export function getProductShareUrl(product: { code?: string; sku?: string; id: string } | string | null | undefined): string {
+  const code = getProductCode(product);
+  if (!code) return 'https://raredreams.pages.dev/shop';
+  return `https://raredreams.pages.dev/p/${code}`;
+}
+

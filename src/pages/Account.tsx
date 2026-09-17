@@ -12,6 +12,7 @@ import { useAddressStore } from '../store/useAddressStore';
 import { SearchableLocationPicker } from '../components/SearchableLocationPicker';
 import { Order, AddressItem, PaymentMethodItem, Product } from '../types';
 import { fetchPublishedProducts, fetchSingleProduct } from '../hooks/usePublishedProducts';
+import { getProductPath } from '../utils/productUtils';
 import { 
   User as UserIcon, 
   MapPin, 
@@ -447,7 +448,7 @@ export default function Account() {
               {recentlyViewed.slice(0, 3).map((prod) => (
                 <Link
                   key={prod.id}
-                  to={`/product/${prod.id}`}
+                  to={getProductPath(prod)}
                   className="group block space-y-1.5"
                 >
                   <div className="aspect-square rounded-xl overflow-hidden bg-neutral-100 border border-neutral-200/60">
@@ -1085,7 +1086,7 @@ export default function Account() {
                         className="bg-neutral-50 p-3.5 rounded-2xl border border-neutral-200/80 flex items-center justify-between gap-3 group hover:border-neutral-300 transition-all"
                       >
                         <Link 
-                          to={`/product/${product.id}`} 
+                          to={getProductPath(product)} 
                           onClick={() => setActiveModal(null)}
                           className="flex items-center space-x-3 min-w-0 flex-1"
                         >
@@ -1197,7 +1198,7 @@ export default function Account() {
                         className="bg-neutral-50 p-3.5 rounded-2xl border border-neutral-200/80 flex items-center justify-between gap-3 group hover:border-amber-300 transition-all"
                       >
                         <Link
-                          to={`/product/${alert.productId}`}
+                          to={`/p/${alert.productId}`}
                           onClick={() => setActiveModal(null)}
                           className="flex items-center space-x-3 min-w-0 flex-1"
                         >

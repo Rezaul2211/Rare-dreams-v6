@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Search, X, ArrowRight, ShoppingBag, Sparkles, Loader2, Tag } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { Product } from '../types';
+import { getProductPath } from '../utils/productUtils';
 import { useCategoryStore } from '../store/useCategoryStore';
 import { useLanguageStore, translateCategory } from '../store/useLanguageStore';
 import { motion, AnimatePresence } from 'motion/react';
@@ -97,10 +98,10 @@ export function HeaderSearch({
     navigate(`/shop?search=${encodeURIComponent(searchQuery.trim())}`);
   }, [searchQuery, handleClose, navigate]);
 
-  const handleProductClick = useCallback((productId: string) => {
+  const handleProductClick = useCallback((product: Product) => {
     handleClose();
     setSearchQuery('');
-    navigate(`/product/${productId}`);
+    navigate(getProductPath(product));
   }, [handleClose, navigate]);
 
   const handleCategoryClick = useCallback((categoryName: string) => {
@@ -256,7 +257,7 @@ export function HeaderSearch({
                       {filteredProducts.slice(0, 5).map((product) => (
                         <div
                           key={product.id}
-                          onClick={() => handleProductClick(product.id)}
+                          onClick={() => handleProductClick(product)}
                           className="flex items-center space-x-3 p-2 rounded-2xl hover:bg-neutral-100/80 cursor-pointer transition-colors group"
                         >
                           {/* Image */}

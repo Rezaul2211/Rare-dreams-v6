@@ -4,7 +4,7 @@
  */
 
 import React, { useEffect, Suspense } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import Layout from './components/Layout';
 import ScrollToTop from './components/ScrollToTop';
@@ -53,6 +53,11 @@ function PageFallback() {
       <span className="text-xs font-bold uppercase tracking-wider text-neutral-500">Loading...</span>
     </div>
   );
+}
+
+function LegacyProductRedirect() {
+  const { id } = useParams();
+  return <Navigate to={id ? `/p/${id}` : '/shop'} replace />;
 }
 
 export default function App() {
@@ -128,7 +133,8 @@ export default function App() {
               <Route path="daily-drops" element={<Shop />} />
               <Route path="most-loved" element={<Shop />} />
               <Route path="best-sellers" element={<Shop />} />
-              <Route path="product/:id" element={<ProductDetail />} />
+              <Route path="p/:id" element={<ProductDetail />} />
+              <Route path="product/:id" element={<LegacyProductRedirect />} />
               <Route path="cart" element={<Cart />} />
               <Route path="checkout" element={<Checkout />} />
               <Route path="payment" element={<PaymentGateway />} />

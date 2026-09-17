@@ -4,7 +4,7 @@ import { Heart } from 'lucide-react';
 import { Product } from '../types';
 import { LazyImage } from './LazyImage';
 import { useWishlistStore } from '../store/useWishlistStore';
-import { calculateDiscount, formatPrice } from '../utils/productUtils';
+import { calculateDiscount, formatPrice, getProductPath } from '../utils/productUtils';
 
 interface ProductCardProps {
   product: Product;
@@ -42,7 +42,7 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({ product }) 
       <div className="relative w-full rounded-[22px] sm:rounded-[26px] overflow-hidden bg-[#F2F2F6] shadow-[0_4px_16px_rgba(0,0,0,0.03)] border-[1.5px] border-neutral-200/90 group-hover:border-neutral-300 group-hover:shadow-[0_8px_24px_rgba(0,0,0,0.06)] transition-all duration-300 flex flex-col">
         
         {/* Top Image Container with Fixed 4/5 Aspect Ratio */}
-        <Link to={`/product/${product.id}`} className="block relative w-full aspect-[4/5] overflow-hidden bg-[#F2F2F6]">
+        <Link to={getProductPath(product)} className="block relative w-full aspect-[4/5] overflow-hidden bg-[#F2F2F6]">
           {cardImage ? (
             <>
               <LazyImage
@@ -103,7 +103,7 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({ product }) 
         {/* Bottom Meta Container (Compact with zero excess empty whitespace) */}
         <div className="px-2.5 sm:px-3 pt-1.5 pb-2 sm:pb-2.5 flex flex-col justify-end min-w-0 bg-[#F2F2F6]">
           {/* Product Name (Bold, Highlighted & Crisp for optimal visibility) */}
-          <Link to={`/product/${product.id}`} className="block w-full group/title">
+          <Link to={getProductPath(product)} className="block w-full group/title">
             <h3 className="text-[12.5px] sm:text-[13.5px] font-bold text-neutral-900 group-hover/title:text-black truncate transition-colors leading-tight tracking-tight">
               {product.name}
             </h3>

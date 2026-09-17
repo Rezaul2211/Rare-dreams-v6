@@ -3,8 +3,9 @@ import { supabase } from '../../lib/supabase';
 import { Product } from '../../types';
 import { useCategoryStore } from '../../store/useCategoryStore';
 import { removeProductLocally } from '../../hooks/usePublishedProducts';
-import { Plus, Edit, Trash2, Search, Filter, ArrowLeft, RefreshCw, Layers } from 'lucide-react';
+import { Plus, Edit, Trash2, Search, Filter, ArrowLeft, RefreshCw, Layers, ExternalLink } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { getProductPath } from '../../utils/productUtils';
 
 // Memoized Mobile Product Card
 const ProductMobileCard = memo(({ 
@@ -27,6 +28,9 @@ const ProductMobileCard = memo(({
         <div className="min-w-0 flex-1">
           <span className="font-bold text-neutral-900 text-xs sm:text-sm block truncate">{product.name}</span>
           <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+            <span className="text-[10px] text-neutral-600 font-mono font-bold bg-neutral-100 px-1.5 py-0.5 rounded">
+              {product.code || product.sku || `#${product.id.slice(0, 6)}`}
+            </span>
             <span className="text-xs font-bold text-neutral-900">৳ {product.price?.toFixed(2)}</span>
             <span className="text-[10px] text-neutral-500 font-medium bg-neutral-100 px-1.5 py-0.5 rounded truncate max-w-[90px]">
               {product.category}
@@ -36,6 +40,15 @@ const ProductMobileCard = memo(({
       </div>
 
       <div className="flex items-center space-x-1 shrink-0">
+        <a 
+          href={getProductPath(product)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="p-1.5 text-neutral-600 bg-neutral-100 hover:bg-neutral-200 rounded-lg transition-colors"
+          title="View Live Product"
+        >
+          <ExternalLink size={14} />
+        </a>
         <Link 
           to={`/admin/products/edit/${product.id}`}
           className="p-1.5 text-neutral-700 bg-neutral-100 hover:bg-neutral-200 rounded-lg transition-colors"
@@ -77,7 +90,9 @@ const ProductTableRow = memo(({
         </div>
         <div className="min-w-0">
           <span className="font-bold text-neutral-900 text-xs sm:text-sm block truncate max-w-[240px]">{product.name}</span>
-          <span className="text-[10px] text-neutral-400 font-mono">#{product.id.slice(0, 6)}</span>
+          <span className="text-[10px] text-neutral-600 font-mono font-bold bg-neutral-100 px-1.5 py-0.5 rounded inline-block mt-0.5">
+            {product.code || product.sku || `#${product.id.slice(0, 6)}`}
+          </span>
         </div>
       </td>
       <td className="p-3.5 text-xs font-semibold text-neutral-700">{product.category}</td>
@@ -91,6 +106,15 @@ const ProductTableRow = memo(({
         </span>
       </td>
       <td className="p-3.5 text-right space-x-1.5">
+        <a 
+          href={getProductPath(product)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex p-1.5 text-neutral-600 hover:text-black hover:bg-neutral-100 rounded-lg transition-colors"
+          title="Live Product View"
+        >
+          <ExternalLink size={16} />
+        </a>
         <Link 
           to={`/admin/products/edit/${product.id}`}
           className="inline-flex p-1.5 text-neutral-600 hover:text-black hover:bg-neutral-100 rounded-lg transition-colors"
@@ -134,6 +158,7 @@ export default function AdminProducts() {
       } else if (Array.isArray(supaProducts)) {
         const mappedProducts: Product[] = supaProducts.map((p: any) => ({
           id: p.id,
+          code: p.sku || p.id,
           name: p.name,
           price: Number(p.price) || 0,
           originalPrice: p.original_price ? Number(p.original_price) : undefined,

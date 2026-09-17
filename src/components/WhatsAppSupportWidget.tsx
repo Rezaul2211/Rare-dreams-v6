@@ -148,7 +148,7 @@ export const WhatsAppSupportWidget = React.memo(function WhatsAppSupportWidget()
   const handleOpenWhatsApp = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     const currentUrl = typeof window !== 'undefined' ? window.location.href : '';
-    const isProductPage = currentUrl.includes('/product/');
+    const isProductPage = currentUrl.includes('/p/') || currentUrl.includes('/product/');
     
     let finalMsg = '';
     if (waText.trim()) {

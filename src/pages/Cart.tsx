@@ -4,6 +4,7 @@ import { useCartStore } from '../store/useCartStore';
 import { useLanguageStore, translateCategory } from '../store/useLanguageStore';
 import { Trash2, ArrowRight, ShoppingBag, ShieldCheck, Truck } from 'lucide-react';
 import { LazyImage } from '../components/LazyImage';
+import { getProductPath } from '../utils/productUtils';
 
 export default function Cart() {
   const { items, updateQuantity, removeItem, getSubtotal, setDirectCheckoutItem } = useCartStore();
@@ -64,7 +65,7 @@ export default function Cart() {
               key={item.cartItemId} 
               className="bg-white rounded-2xl md:rounded-3xl p-4 sm:p-5 border border-neutral-200/80 shadow-xs hover:shadow-md transition-all flex flex-col sm:flex-row gap-4 sm:gap-6 items-start sm:items-center relative"
             >
-              <Link to={`/product/${item.id}`} className="w-24 h-28 sm:w-28 sm:h-32 bg-neutral-100 rounded-2xl overflow-hidden shrink-0 block relative">
+              <Link to={getProductPath(item)} className="w-24 h-28 sm:w-28 sm:h-32 bg-neutral-100 rounded-2xl overflow-hidden shrink-0 block relative">
                 {item.images && item.images.length > 0 && (
                   <LazyImage src={item.images[0] || undefined} alt={item.name} className="w-full h-full object-cover" containerClassName="w-full h-full" />
                 )}
@@ -75,7 +76,7 @@ export default function Cart() {
                   <div>
                     <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-widest block mb-0.5">{translateCategory(item.category || 'Collection', language)}</span>
                     <h3 className="text-sm font-bold text-neutral-900 leading-snug">
-                      <Link to={`/product/${item.id}`} className="hover:text-neutral-600 transition-colors">{item.name}</Link>
+                      <Link to={getProductPath(item)} className="hover:text-neutral-600 transition-colors">{item.name}</Link>
                     </h3>
                     <div className="text-xs text-neutral-500 font-medium space-x-3 mt-1 flex items-center">
                       {item.selectedSize && <span className="bg-neutral-100 px-2 py-0.5 rounded-md text-[11px] font-bold">{'Size:'} {item.selectedSize}</span>}

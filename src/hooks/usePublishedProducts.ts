@@ -109,39 +109,66 @@ function saveToLocalStorage(products: Product[]) {
 }
 
 // Helper to get a single product from memory or local cache
-export function getCachedProductById(id: string): Product | null {
-  if (!id) return null;
+export function getCachedProductById(idOrCode: string): Product | null {
+  if (!idOrCode) return null;
+  const target = idOrCode.trim().toLowerCase();
   if (inMemoryProducts) {
-    const found = inMemoryProducts.find(p => p.id === id);
+    const found = inMemoryProducts.find(p => 
+      p.id.toLowerCase() === target ||
+      (p.code && p.code.toLowerCase() === target) ||
+      (p.sku && p.sku.toLowerCase() === target)
+    );
     if (found && isRealUploadedProduct(found)) return found;
   }
   const fromLocal = loadFromLocalStorage();
   if (fromLocal) {
-    const found = fromLocal.find(p => p.id === id);
+    const found = fromLocal.find(p => 
+      p.id.toLowerCase() === target ||
+      (p.code && p.code.toLowerCase() === target) ||
+      (p.sku && p.sku.toLowerCase() === target)
+    );
     if (found && isRealUploadedProduct(found)) return found;
   }
   return null;
 }
 
 // Dedicated single product fetcher (Memory -> LocalStorage -> /api/products/:id -> Firestore -> /api/products)
-export async function fetchSingleProduct(id: string): Promise<Product | null> {
-  if (!id) return null;
+export async function fetchSingleProduct(idOrCode: string): Promise<Product | null> {
+  if (!idOrCode) return null;
+  const target = idOrCode.trim();
 
   // 1. Memory / Local cache check (0ms instant)
-  const cached = getCachedProductById(id);
+  const cached = getCachedProductById(target);
   if (cached) return cached;
 
   // 2. Supabase Single Product Doc Fetch (Fast, Quota-Proof PostgreSQL)
   try {
-    const { data: supaDoc, error: supaErr } = await supabase
+    let supaDoc: any = null;
+
+    // Check by SKU / Short Code first (e.g. RD001, RD002)
+    const { data: bySku } = await supabase
       .from('products')
       .select('*')
-      .eq('id', id)
+      .ilike('sku', target)
       .maybeSingle();
 
-    if (!supaErr && supaDoc && isRealUploadedProduct(supaDoc)) {
+    if (bySku) {
+      supaDoc = bySku;
+    } else {
+      // Fallback query by database ID
+      const { data: byId } = await supabase
+        .from('products')
+        .select('*')
+        .eq('id', target)
+        .maybeSingle();
+      supaDoc = byId;
+    }
+
+    if (supaDoc && isRealUploadedProduct(supaDoc)) {
       const prod: Product = {
         id: supaDoc.id,
+        code: supaDoc.sku || supaDoc.id,
+        sku: supaDoc.sku || '',
         name: supaDoc.name,
         price: Number(supaDoc.price) || 0,
         originalPrice: supaDoc.original_price ? Number(supaDoc.original_price) : undefined,
@@ -151,13 +178,12 @@ export async function fetchSingleProduct(id: string): Promise<Product | null> {
         subcategory: supaDoc.subcategory || '',
         description: supaDoc.description || '',
         image: supaDoc.image || (supaDoc.images && supaDoc.images[0]) || '',
-        images: Array.isArray(supaDoc.images) ? supaDoc.images : [],
+        images: Array.isArray(supaDoc.images) ? supaDoc.images : (supaDoc.image ? [supaDoc.image] : []),
         sizes: Array.isArray(supaDoc.sizes) ? supaDoc.sizes : [],
         colors: Array.isArray(supaDoc.colors) ? supaDoc.colors : [],
         sizeOptions: Array.isArray(supaDoc.size_options) ? supaDoc.size_options : [],
         colorOptions: Array.isArray(supaDoc.color_options) ? supaDoc.color_options : [],
         colorImageMap: supaDoc.color_image_map || {},
-        sku: supaDoc.sku || '',
         stockQuantity: Number(supaDoc.stock_quantity) || 10,
         inStock: supaDoc.in_stock !== false,
         rating: Number(supaDoc.rating) || 5,
@@ -173,7 +199,7 @@ export async function fetchSingleProduct(id: string): Promise<Product | null> {
         createdAt: supaDoc.created_at ? new Date(supaDoc.created_at) : new Date(),
       };
       if (inMemoryProducts) {
-        const idx = inMemoryProducts.findIndex(p => p.id === id);
+        const idx = inMemoryProducts.findIndex(p => p.id === prod.id || p.code === prod.code);
         if (idx !== -1) inMemoryProducts[idx] = prod;
         else inMemoryProducts.unshift(prod);
       } else {
@@ -187,7 +213,7 @@ export async function fetchSingleProduct(id: string): Promise<Product | null> {
 
   // 3. Bundled fallback
   if (BUNDLED_PUBLISHED_PRODUCTS && BUNDLED_PUBLISHED_PRODUCTS.length > 0) {
-    const match = BUNDLED_PUBLISHED_PRODUCTS.find(p => p.id === id);
+    const match = BUNDLED_PUBLISHED_PRODUCTS.find(p => p.id === target || p.code === target || (p as any).sku === target);
     if (match && isRealUploadedProduct(match)) {
       return {
         ...match,
@@ -219,6 +245,7 @@ async function executeFetch(): Promise<Product[]> {
         .filter(isRealUploadedProduct)
         .map((p: any) => ({
           id: p.id,
+          code: p.sku || p.id,
           name: p.name,
           price: Number(p.price) || 0,
           originalPrice: p.original_price ? Number(p.original_price) : undefined,

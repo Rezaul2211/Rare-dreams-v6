@@ -5,7 +5,7 @@ import { Product } from '../types';
 import { LazyImage } from './LazyImage';
 import { useWishlistStore } from '../store/useWishlistStore';
 import { useLanguageStore, translateCategory } from '../store/useLanguageStore';
-import { calculateDiscount, formatPrice } from '../utils/productUtils';
+import { calculateDiscount, formatPrice, getProductPath } from '../utils/productUtils';
 
 interface CompactProductCardProps {
   product: Product;
@@ -28,7 +28,7 @@ export const CompactProductCard: React.FC<CompactProductCardProps> = React.memo(
     <div className="w-[95px] min-[400px]:w-[105px] sm:w-[125px] md:w-[145px] lg:w-[165px] xl:w-[185px] shrink-0 flex flex-col bg-white rounded-xl shadow-2xs hover:shadow-md transition-all duration-300 border border-neutral-200/80 overflow-hidden relative group">
       {/* Image Thumbnail Link - reduced height */}
       <div className="relative aspect-square overflow-hidden bg-neutral-100">
-        <Link to={`/product/${product.id}`} className="block w-full h-full">
+        <Link to={getProductPath(product)} className="block w-full h-full">
           {product.images && product.images.length > 0 ? (
             <LazyImage
               src={product.images[0] || undefined}
@@ -79,7 +79,7 @@ export const CompactProductCard: React.FC<CompactProductCardProps> = React.memo(
 
       {/* Product Details - comfortable compact height */}
       <div className="p-1.5 sm:p-2.5 flex flex-col flex-grow">
-        <Link to={`/product/${product.id}`} className="block">
+        <Link to={getProductPath(product)} className="block">
           <h3 className="text-[11px] sm:text-xs font-black text-neutral-900 line-clamp-1 group-hover:text-[#5B46E8] transition-colors leading-tight mb-0.5 tracking-tight">
             {product.name}
           </h3>

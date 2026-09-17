@@ -5,6 +5,7 @@ export interface ProductSpecification {
 
 export interface Product {
   id: string;
+  code?: string; // Unique short code (e.g. RD001, RD002) for clean URL and display
   name: string;
   category: string;
   subcategory?: string;

@@ -35,7 +35,7 @@ import { ProductReviews } from '../components/ProductReviews';
 import { ProductDescription } from '../components/ProductDescription';
 import { ProductImageGallery } from '../components/ProductImageGallery';
 import SEO from '../components/SEO';
-import { calculateDiscount, formatPrice, parseVideoEmbedUrl } from '../utils/productUtils';
+import { calculateDiscount, formatPrice, parseVideoEmbedUrl, getProductCode, getProductPath, getProductShareUrl } from '../utils/productUtils';
 import { getColorSwatch } from '../utils/colorUtils';
 import { usePublishedProducts, getCachedProductById, fetchSingleProduct } from '../hooks/usePublishedProducts';
 import { safeRandomUUID } from '../lib/uuid';
@@ -384,7 +384,7 @@ export default function ProductDetail() {
     if (!product) return;
     const rawPhone = storeConfig?.whatsappNumber || storeConfig?.helplineNumber || '+8801712345678';
     const cleanPhone = rawPhone.replace(/[^0-9]/g, '');
-    const currentUrl = typeof window !== 'undefined' ? window.location.href : '';
+    const currentUrl = getProductShareUrl(product);
 
     const message = `হ্যালো! আমি Rare Dreams থেকে এই প্রোডাক্টটি অর্ডার করতে চাই:
 🛍️ প্রোডাক্ট: ${product.name}
@@ -398,10 +398,11 @@ ${selectedColor ? `🎨 রং: ${selectedColor}\n` : ''}${selectedSize ? `📏 
 
   const handleShare = useCallback(async () => {
     if (!product) return;
+    const shareUrl = getProductShareUrl(product);
     const shareData = {
       title: product.name,
       text: `${product.name} - ৳${product.price}`,
-      url: window.location.href,
+      url: shareUrl,
     };
     if (navigator.share) {
       try {
@@ -410,10 +411,22 @@ ${selectedColor ? `🎨 রং: ${selectedColor}\n` : ''}${selectedSize ? `📏 
         // Ignored if user cancels share dialog
       }
     } else {
-      navigator.clipboard.writeText(window.location.href);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(shareUrl);
+      }
       alert('প্রোডাক্টের লিংক কপি করা হয়েছে!');
     }
   }, [product]);
+
+  // Keep browser URL strictly on clean short code (e.g. /p/RD001) if accessed via legacy ID
+  useEffect(() => {
+    if (product && id) {
+      const properCode = getProductCode(product);
+      if (properCode && id !== properCode) {
+        navigate(`/p/${properCode}`, { replace: true });
+      }
+    }
+  }, [product, id, navigate]);
 
   const sizes = useMemo(() => {
     if (product?.sizeOptions && product.sizeOptions.length > 0) return product.sizeOptions;
@@ -457,7 +470,7 @@ ${selectedColor ? `🎨 রং: ${selectedColor}\n` : ''}${selectedSize ? `📏 
         currency="BDT"
         rating={reviewSummary.avgRating || undefined}
         reviewCount={reviewSummary.totalCount || undefined}
-        sku={product.id}
+        sku={getProductCode(product)}
         category={product.category}
         inStock={true}
       />
@@ -831,7 +844,7 @@ ${selectedColor ? `🎨 রং: ${selectedColor}\n` : ''}${selectedSize ? `📏 
                     <div
                       key={itemId}
                       onClick={() => {
-                        navigate(`/product/${itemId}`);
+                        navigate(getProductPath(item));
                         window.scrollTo({ top: 0, behavior: 'smooth' });
                       }}
                       className="w-[105px] sm:w-[115px] bg-white rounded-xl border border-neutral-200/80 p-1.5 shadow-2xs hover:shadow-xs transition-all cursor-pointer relative group shrink-0"

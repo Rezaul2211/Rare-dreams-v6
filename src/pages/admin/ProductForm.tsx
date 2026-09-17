@@ -29,6 +29,7 @@ import {
 import { compressProductImage } from '../../lib/imageCompressor';
 import { parseVideoEmbedUrl, getYouTubeVideoId } from '../../utils/productUtils';
 import { syncProductLocally } from '../../hooks/usePublishedProducts';
+import { generateNextProductCode } from '../../utils/productCode';
 
 // Strips undefined fields to prevent Firestore serialization errors
 function cleanFirestoreObject<T extends Record<string, any>>(obj: T): T {
@@ -121,6 +122,7 @@ export default function ProductForm() {
         if (!supaErr && supaDoc) {
           const pData = {
             id: supaDoc.id,
+            code: supaDoc.sku || supaDoc.id,
             name: supaDoc.name,
             price: Number(supaDoc.price) || 0,
             originalPrice: supaDoc.original_price ? Number(supaDoc.original_price) : undefined,
@@ -555,10 +557,29 @@ export default function ProductForm() {
     const payload = cleanFirestoreObject(rawPayload);
 
     try {
-      const targetId = (isEditing && id) ? id : ('prod_' + Math.random().toString(36).substring(2, 9) + Date.now().toString(36));
+      // Automatic Short Product Code generation and preservation (RD001, RD002, ...)
+      let productCode = '';
+      if (isEditing) {
+        // When editing an existing product, preserve its assigned code
+        const existingCode = (formData.code || formData.sku || '').trim().toUpperCase();
+        if (existingCode && /^RD\d+$/i.test(existingCode)) {
+          productCode = existingCode;
+        } else if (existingCode) {
+          productCode = existingCode;
+        } else {
+          productCode = await generateNextProductCode();
+        }
+      } else {
+        // When creating a new product, automatically generate the next available unique code (e.g. RD006)
+        productCode = await generateNextProductCode();
+      }
+
+      const targetId = (isEditing && id) ? id : productCode;
       const finalProduct: Product = { 
         ...payload, 
         id: targetId,
+        code: productCode,
+        sku: productCode,
         createdAt: payload.createdAt ? new Date(payload.createdAt) : new Date()
       };
 
@@ -580,7 +601,7 @@ export default function ProductForm() {
         size_options: payload.sizeOptions || [],
         color_options: payload.colorOptions || [],
         color_image_map: payload.colorImageMap || {},
-        sku: payload.sku || '',
+        sku: productCode,
         stock_quantity: Number(payload.stockQuantity) || 10,
         in_stock: payload.inStock !== false,
         rating: Number(payload.rating) || 5,

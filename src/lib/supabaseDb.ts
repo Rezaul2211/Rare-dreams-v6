@@ -63,6 +63,7 @@ export async function getSupabaseProducts(): Promise<any[]> {
 
     return data.map((p: any) => ({
       id: p.id,
+      code: p.sku || p.id,
       name: p.name,
       price: Number(p.price) || 0,
       originalPrice: p.original_price ? Number(p.original_price) : undefined,
@@ -99,18 +100,30 @@ export async function getSupabaseProducts(): Promise<any[]> {
   }
 }
 
-export async function getSupabaseProductById(id: string): Promise<any | null> {
+export async function getSupabaseProductById(idOrCode: string): Promise<any | null> {
   try {
-    const { data, error } = await supabase
+    const target = idOrCode.trim();
+    let { data, error } = await supabase
       .from('products')
       .select('*')
-      .eq('id', id)
+      .ilike('sku', target)
       .maybeSingle();
+
+    if (!data) {
+      const res = await supabase
+        .from('products')
+        .select('*')
+        .eq('id', target)
+        .maybeSingle();
+      data = res.data;
+      error = res.error;
+    }
 
     if (error || !data) return null;
 
     return {
       id: data.id,
+      code: data.sku || data.id,
       name: data.name,
       price: Number(data.price) || 0,
       originalPrice: data.original_price ? Number(data.original_price) : undefined,
@@ -142,7 +155,7 @@ export async function getSupabaseProductById(id: string): Promise<any | null> {
       createdAt: data.created_at ? new Date(data.created_at) : new Date(),
     };
   } catch (err) {
-    console.warn(`[Supabase] Error fetching product ${id}:`, err);
+    console.warn(`[Supabase] Error fetching product ${idOrCode}:`, err);
     return null;
   }
 }
