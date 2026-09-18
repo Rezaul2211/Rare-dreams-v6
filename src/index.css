@@ -116,3 +116,57 @@
   background-repeat: no-repeat;
   background-size: 1000px 100%;
 }
+
+/* Print Invoice Optimization (Single-Page Clean A4 Layout) */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 8mm 10mm;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Hide headers, footers, sidebars, floating widgets, alerts during print */
+  header,
+  footer,
+  aside,
+  nav,
+  .no-print,
+  #whatsapp-support-widget,
+  [data-no-print="true"] {
+    display: none !important;
+  }
+
+  /* Target invoice paper specifically to fit cleanly on 1 page without pagination cut */
+  .invoice-outer-wrapper {
+    height: auto !important;
+    overflow: visible !important;
+    display: block !important;
+    padding: 0 !important;
+  }
+
+  .invoice-paper {
+    transform: none !important;
+    border: none !important;
+    box-shadow: none !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    min-width: 100% !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  .invoice-paper header,
+  .invoice-paper footer,
+  .invoice-paper [role="banner"],
+  .invoice-paper [role="contentinfo"] {
+    display: flex !important;
+  }
+}
