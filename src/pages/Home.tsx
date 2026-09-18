@@ -323,10 +323,10 @@ export default function Home() {
 
       <main className="max-w-7xl mx-auto px-2 sm:px-4 md:px-6 lg:px-8 pt-1.5 sm:pt-3 space-y-4 sm:space-y-6">
 
-        {/* 1. HERO SLIDER BANNER (Soft Pastel Editorial Luxury Aesthetic with 3 Slides) */}
+        {/* 1. HERO SLIDER BANNER (100% Full Width, Clean, No Blur, Shop Now Button) */}
         <section 
           aria-label="Hero Carousel"
-          className="relative w-full aspect-[2/1] xs:aspect-[2.2/1] sm:aspect-[21/9] md:aspect-[24/9] rounded-2xl sm:rounded-3xl overflow-hidden bg-gradient-to-r from-[#FCE8E2] via-[#FCECE8] to-[#FBE8E1] shadow-2xs"
+          className="relative w-full aspect-[2/1] xs:aspect-[2.2/1] sm:aspect-[21/9] md:aspect-[24/9] rounded-2xl sm:rounded-3xl overflow-hidden bg-neutral-100 shadow-2xs"
         >
           {heroSlides.map((slide, index) => {
             const isActive = index === currentSlide;
@@ -337,52 +337,25 @@ export default function Home() {
                   isActive ? 'opacity-100 z-10 pointer-events-auto' : 'opacity-0 z-0 pointer-events-none'
                 }`}
               >
-                {/* Background / Model Visual */}
-                <div className="absolute right-0 top-0 bottom-0 w-[55%] sm:w-[50%] h-full overflow-hidden">
+                {/* 100% Full-Width Crystal Clear Banner Image */}
+                <Link to={slide.link || '/shop'} className="block w-full h-full relative cursor-pointer group">
                   <img
                     src={slide.image || undefined}
-                    alt={slide.title}
+                    alt={slide.title || 'Banner'}
                     loading={index === 0 ? "eager" : "lazy"}
-                    className="w-full h-full object-cover object-center transform scale-100 hover:scale-102 transition-transform duration-1000"
+                    className="w-full h-full object-cover object-center"
                   />
-                  {/* Smooth soft gradient blend on the left edge */}
-                  <div className="absolute inset-y-0 left-0 w-24 bg-gradient-to-r from-[#FCE8E2] to-transparent pointer-events-none" />
-                </div>
 
-                {/* Banner Editorial Content */}
-                <div className="absolute inset-0 flex flex-col justify-center px-4 sm:px-10 md:px-14 z-20 max-w-[65%] xs:max-w-[60%] sm:max-w-[55%] md:max-w-[50%]">
-                  {/* Top Crisp Badge */}
-                  <div className="mb-1.5 sm:mb-2.5">
-                    <span className="inline-flex items-center px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-md sm:rounded-lg bg-white/95 text-neutral-900 text-[8.5px] xs:text-[9.5px] sm:text-xs font-bold shadow-xs border border-neutral-200/80 tracking-wide uppercase">
-                      {slide.tag || 'New in'}
-                    </span>
-                  </div>
-                  
-                  <h1 className="text-base xs:text-lg sm:text-3xl md:text-4xl font-extrabold text-neutral-900 leading-[1.15] mb-1 sm:mb-2.5 tracking-tight font-serif">
-                    {slide.title}
-                    {slide.titleAccent && (
-                      <span className="block font-normal text-xs xs:text-sm sm:text-2xl text-neutral-700 mt-0.5">
-                        {slide.titleAccent}
-                      </span>
-                    )}
-                  </h1>
-
-                  {slide.subtitle && (
-                    <p className="text-[9.5px] xs:text-[11px] sm:text-sm text-neutral-600 font-normal mb-2.5 sm:mb-4 leading-relaxed line-clamp-2">
-                      {slide.subtitle}
-                    </p>
-                  )}
-
-                  <div className="pt-0.5">
-                    <Link
-                      to={slide.link || '/shop'}
-                      className="inline-flex items-center gap-1 px-3.5 py-1.5 sm:px-6 sm:py-2.5 rounded-full text-[10px] sm:text-xs font-bold bg-neutral-950 text-white hover:bg-neutral-800 active:scale-95 transition-all shadow-xs"
+                  {/* Clean Shop Now Button on Bottom Left */}
+                  <div className="absolute bottom-3 left-3 sm:bottom-6 sm:left-8 z-20">
+                    <span
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-5 sm:py-2.5 rounded-full text-[11px] sm:text-xs md:text-sm font-bold bg-neutral-950/90 hover:bg-neutral-950 text-white active:scale-95 transition-all shadow-md backdrop-blur-xs group-hover:scale-105"
                     >
                       <span>Shop Now</span>
-                      <ArrowRight size={11} className="sm:w-3.5 sm:h-3.5" />
-                    </Link>
+                      <ArrowRight size={12} className="sm:w-3.5 sm:h-3.5" />
+                    </span>
                   </div>
-                </div>
+                </Link>
               </div>
             );
           })}
