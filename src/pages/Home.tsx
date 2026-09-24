@@ -242,25 +242,36 @@ export default function Home() {
           } catch {}
           return;
         }
-      })
-      .catch(() => {});
 
-    // 2. Fetch from server disk settings API as robust fallback
-    fetch('/api/site-settings')
-      .then((res) => res.json())
-      .then((data) => {
-        if (!isMounted || !data?.success) return;
-        if (data.categories && Array.isArray(data.categories) && data.categories.length > 0) {
-          setCategoriesFromHomepage(data.categories);
-        }
-        if (data.banners && Array.isArray(data.banners) && data.banners.length > 0) {
-          setHeroSlides(data.banners);
-          try {
-            localStorage.setItem('rare_dreams_hero_slides', JSON.stringify(data.banners));
-          } catch {}
-        }
+        // 2. Fetch from server disk settings API only as fallback if Supabase has no banners
+        fetch('/api/site-settings')
+          .then((res) => res.json())
+          .then((serverData) => {
+            if (!isMounted || !serverData?.success) return;
+            if (serverData.categories && Array.isArray(serverData.categories) && serverData.categories.length > 0) {
+              setCategoriesFromHomepage(serverData.categories);
+            }
+            if (serverData.banners && Array.isArray(serverData.banners) && serverData.banners.length > 0) {
+              setHeroSlides(serverData.banners);
+              try {
+                localStorage.setItem('rare_dreams_hero_slides', JSON.stringify(serverData.banners));
+              } catch {}
+            }
+          })
+          .catch(() => {});
       })
-      .catch(() => {});
+      .catch(() => {
+        // Fallback on Supabase error
+        fetch('/api/site-settings')
+          .then((res) => res.json())
+          .then((serverData) => {
+            if (!isMounted || !serverData?.success) return;
+            if (serverData.banners && Array.isArray(serverData.banners) && serverData.banners.length > 0) {
+              setHeroSlides(serverData.banners);
+            }
+          })
+          .catch(() => {});
+      });
 
     return () => { isMounted = false; };
   }, [setCategoriesFromHomepage]);
@@ -323,42 +334,48 @@ export default function Home() {
 
       <main className="max-w-7xl mx-auto px-2 sm:px-4 md:px-6 lg:px-8 pt-1.5 sm:pt-3 space-y-4 sm:space-y-6">
 
-        {/* 1. HERO SLIDER BANNER (100% Full Width, Clean, No Blur, Shop Now Button) */}
+        {/* 1. HERO SLIDER BANNER (Responsive Layout, Natural Aspect Ratio, Zero Cropping) */}
         <section 
           aria-label="Hero Carousel"
-          className="relative w-full aspect-[2/1] xs:aspect-[2.2/1] sm:aspect-[21/9] md:aspect-[24/9] rounded-2xl sm:rounded-3xl overflow-hidden bg-neutral-100 shadow-2xs"
+          className="relative w-full max-w-full md:max-w-4xl lg:max-w-5xl xl:max-w-6xl mx-auto rounded-2xl sm:rounded-3xl overflow-hidden bg-neutral-100 shadow-2xs"
         >
-          {heroSlides.map((slide, index) => {
-            const isActive = index === currentSlide;
-            return (
-              <div
-                key={slide.id || index}
-                className={`absolute inset-0 w-full h-full transition-opacity duration-700 ease-in-out ${
-                  isActive ? 'opacity-100 z-10 pointer-events-auto' : 'opacity-0 z-0 pointer-events-none'
-                }`}
-              >
-                {/* 100% Full-Width Crystal Clear Banner Image */}
-                <Link to={slide.link || '/shop'} className="block w-full h-full relative cursor-pointer group">
-                  <img
-                    src={slide.image || undefined}
-                    alt={slide.title || 'Banner'}
-                    loading={index === 0 ? "eager" : "lazy"}
-                    className="w-full h-full object-cover object-center"
-                  />
+          <div className="relative w-full">
+            {heroSlides.map((slide, index) => {
+              const isActive = index === currentSlide;
+              return (
+                <div
+                  key={slide.id || index}
+                  className={`w-full transition-opacity duration-700 ease-in-out ${
+                    isActive 
+                      ? 'relative opacity-100 z-10 pointer-events-auto' 
+                      : 'absolute inset-0 opacity-0 z-0 pointer-events-none'
+                  }`}
+                >
+                  {/* Responsive Crystal Clear Banner Image */}
+                  <Link to={slide.link || '/shop'} className="block w-full relative cursor-pointer group">
+                    <img
+                      src={slide.image || undefined}
+                      alt={slide.title || 'Banner'}
+                      loading={index === 0 ? "eager" : "lazy"}
+                      width={1376}
+                      height={768}
+                      className="w-full h-auto block rounded-2xl sm:rounded-3xl"
+                    />
 
-                  {/* Clean Shop Now Button on Bottom Left */}
-                  <div className="absolute bottom-3 left-3 sm:bottom-6 sm:left-8 z-20">
-                    <span
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-5 sm:py-2.5 rounded-full text-[11px] sm:text-xs md:text-sm font-bold bg-neutral-950/90 hover:bg-neutral-950 text-white active:scale-95 transition-all shadow-md backdrop-blur-xs group-hover:scale-105"
-                    >
-                      <span>Shop Now</span>
-                      <ArrowRight size={12} className="sm:w-3.5 sm:h-3.5" />
-                    </span>
-                  </div>
-                </Link>
-              </div>
-            );
-          })}
+                    {/* Clean Shop Now Button on Bottom Left */}
+                    <div className="absolute bottom-3 left-3 sm:bottom-6 sm:left-8 z-20">
+                      <span
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-5 sm:py-2.5 rounded-full text-[11px] sm:text-xs md:text-sm font-bold bg-neutral-950/90 hover:bg-neutral-950 text-white active:scale-95 transition-all shadow-md backdrop-blur-xs group-hover:scale-105"
+                      >
+                        <span>Shop Now</span>
+                        <ArrowRight size={12} className="sm:w-3.5 sm:h-3.5" />
+                      </span>
+                    </div>
+                  </Link>
+                </div>
+              );
+            })}
+          </div>
 
           {/* Hero Slider Pagination Dots */}
           <div className="absolute bottom-2 sm:bottom-3.5 left-1/2 -translate-x-1/2 z-30 flex items-center space-x-1.5">
