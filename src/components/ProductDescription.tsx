@@ -56,11 +56,18 @@ export const ProductDescription: React.FC<ProductDescriptionProps> = React.memo(
       }
     }
 
-    // Also include product.specifications if available
+    // Also include genuine product.specifications if available (Strictly filter out internal metadata starting with __ like __color_stocks)
     if (product.specifications && Array.isArray(product.specifications)) {
       product.specifications.forEach(spec => {
-        if (spec.label && spec.value) {
-          extractedBullets.push(`${spec.label} — ${spec.value}`);
+        if (
+          spec.label && 
+          !spec.label.startsWith('__') && 
+          !spec.label.includes('color_stock') &&
+          spec.value && 
+          !spec.value.trim().startsWith('{') &&
+          !spec.value.trim().startsWith('[')
+        ) {
+          extractedBullets.push(`${spec.label.trim()} — ${spec.value.trim()}`);
         }
       });
     }

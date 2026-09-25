@@ -38,8 +38,8 @@ export const CompactProductCard: React.FC<CompactProductCardProps> = React.memo(
 
   return (
     <div className="w-[86px] sm:w-[98px] md:w-[108px] shrink-0 flex flex-col select-none group">
-      {/* Unified Compact Minimal Card */}
-      <div className="relative w-full rounded-[4px] overflow-hidden bg-[#F2F2F6] border border-neutral-200/60 group-hover:border-neutral-300 transition-all duration-300 flex flex-col">
+      {/* Unified Compact Minimal Card with natural soft rounded corners */}
+      <div className="relative w-full rounded-md sm:rounded-lg overflow-hidden bg-[#F2F2F6] border border-neutral-200/60 group-hover:border-neutral-300 transition-all duration-300 flex flex-col">
         
         {/* Top Image Container with Fixed 4/5 Aspect Ratio */}
         <Link to={getProductPath(product)} className="block relative w-full aspect-[4/5] overflow-hidden bg-[#F2F2F6]">

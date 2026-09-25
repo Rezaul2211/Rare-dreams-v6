@@ -39,8 +39,8 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({ product }) 
 
   return (
     <div className="group flex flex-col w-full select-none">
-      {/* 1. Clean Minimal Card matching Banner Structure without Heavy Grey Shadow */}
-      <div className="relative w-full rounded-[4px] overflow-hidden bg-[#F2F2F6] border border-neutral-200/60 hover:border-neutral-300 transition-all duration-300 flex flex-col">
+      {/* 1. Clean Minimal Card with balanced modern soft rounded corners */}
+      <div className="relative w-full rounded-lg sm:rounded-xl overflow-hidden bg-[#F2F2F6] border border-neutral-200/60 hover:border-neutral-300 transition-all duration-300 flex flex-col">
         
         {/* Top Image Container with Fixed 4/5 Aspect Ratio */}
         <Link to={getProductPath(product)} className="block relative w-full aspect-[4/5] overflow-hidden bg-[#F2F2F6]">

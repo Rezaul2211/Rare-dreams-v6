@@ -57,18 +57,18 @@ const CategoryProductSection = React.memo(function CategoryProductSection({
 
   return (
     <section className="space-y-2.5 sm:space-y-3.5">
-      {/* Category-Specific Banner (Fully Clickable Link, Minimal Corner Radius rounded-[3px]) */}
+      {/* Category-Specific Banner (Fully Clickable Link, Natural Soft Corner Radius rounded-md sm:rounded-lg) */}
       {bannerImage && (
         <Link
           to={link}
           aria-label={`Browse ${title}`}
-          className="block w-full overflow-hidden rounded-[3px] shadow-2xs hover:shadow-xs transition-all duration-300 group cursor-pointer"
+          className="block w-full overflow-hidden rounded-md sm:rounded-lg shadow-2xs hover:shadow-xs transition-all duration-300 group cursor-pointer"
         >
           <img
             src={bannerImage}
             alt={`${title} Banner`}
             loading="lazy"
-            className="w-full h-auto block object-cover rounded-[3px] group-hover:scale-[1.008] transition-transform duration-500"
+            className="w-full h-auto block object-cover rounded-md sm:rounded-lg group-hover:scale-[1.008] transition-transform duration-500"
           />
         </Link>
       )}
@@ -249,7 +249,7 @@ const HeroCarousel = React.memo(({ slides }: HeroCarouselProps) => {
   return (
     <section 
       aria-label="Hero Carousel"
-      className="relative w-full max-w-full md:max-w-4xl lg:max-w-5xl xl:max-w-6xl mx-auto rounded-[3px] overflow-hidden bg-neutral-100 shadow-2xs"
+      className="relative w-full max-w-full md:max-w-4xl lg:max-w-5xl xl:max-w-6xl mx-auto rounded-md sm:rounded-lg overflow-hidden bg-neutral-100 shadow-2xs"
     >
       <div className="relative w-full">
         {slides.map((slide, index) => {
@@ -271,7 +271,7 @@ const HeroCarousel = React.memo(({ slides }: HeroCarouselProps) => {
                   decoding="async"
                   width={1376}
                   height={768}
-                  className="w-full h-auto block rounded-[3px]"
+                  className="w-full h-auto block rounded-md sm:rounded-lg"
                 />
                 <div className="absolute bottom-3 left-3 sm:bottom-6 sm:left-8 z-20">
                   <span
