@@ -4,7 +4,7 @@ import { Heart } from 'lucide-react';
 import { Product } from '../types';
 import { LazyImage } from './LazyImage';
 import { useWishlistStore } from '../store/useWishlistStore';
-import { calculateDiscount, formatPrice, getProductPath } from '../utils/productUtils';
+import { calculateDiscount, formatPrice, getProductPath, getProductComparePrice } from '../utils/productUtils';
 
 interface ProductCardProps {
   product: Product;
@@ -15,6 +15,7 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({ product }) 
   const { isWishlisted, toggleWishlist } = useWishlistStore();
   const favorited = isWishlisted(product.id);
   const discountPct = calculateDiscount(product);
+  const comparePrice = getProductComparePrice(product);
 
   const cardImage = React.useMemo(() => {
     if (product.images && Array.isArray(product.images) && product.images.length > 0 && product.images[0]?.trim()) {
@@ -38,8 +39,8 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({ product }) 
 
   return (
     <div className="group flex flex-col w-full select-none">
-      {/* 1. Unified iOS Style Rounded Card with Enhanced Crisp Border */}
-      <div className="relative w-full rounded-[22px] sm:rounded-[26px] overflow-hidden bg-[#F2F2F6] shadow-[0_4px_16px_rgba(0,0,0,0.03)] border-[1.5px] border-neutral-200/90 group-hover:border-neutral-300 group-hover:shadow-[0_8px_24px_rgba(0,0,0,0.06)] transition-all duration-300 flex flex-col">
+      {/* 1. Clean Minimal Card matching Banner Structure without Heavy Grey Shadow */}
+      <div className="relative w-full rounded-[4px] overflow-hidden bg-[#F2F2F6] border border-neutral-200/60 hover:border-neutral-300 transition-all duration-300 flex flex-col">
         
         {/* Top Image Container with Fixed 4/5 Aspect Ratio */}
         <Link to={getProductPath(product)} className="block relative w-full aspect-[4/5] overflow-hidden bg-[#F2F2F6]">
@@ -114,9 +115,9 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({ product }) 
             <span className="font-extrabold text-[13.5px] sm:text-[15px] text-neutral-950 tracking-tight leading-tight">
               {formatPrice(product.price)}
             </span>
-            {product.comparePrice && product.comparePrice > product.price ? (
-              <span className="text-[10.5px] sm:text-xs text-neutral-400 line-through leading-tight">
-                {formatPrice(product.comparePrice)}
+            {comparePrice && comparePrice > product.price ? (
+              <span className="text-[11px] sm:text-xs text-neutral-500 font-medium line-through leading-tight">
+                {formatPrice(comparePrice)}
               </span>
             ) : null}
           </div>

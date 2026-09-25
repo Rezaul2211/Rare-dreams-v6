@@ -16,6 +16,7 @@ import {
 import { supabase } from '../lib/supabase';
 import { Product } from '../types';
 import { ProductCard } from '../components/ProductCard';
+import { CompactProductCard } from '../components/CompactProductCard';
 import { ProductSkeleton } from '../components/ProductSkeleton';
 import { DEFAULT_HERO_SLIDES, BannerSlide } from './admin/AdminSettings';
 import { useCategoryStore, DEFAULT_CATEGORY_BANNERS, normalizeCategoryTitle } from '../store/useCategoryStore';
@@ -31,7 +32,7 @@ const WOMEN_SHOWCASE: Product[] = [];
 const KIDS_SHOWCASE: Product[] = [];
 const ACCESSORIES_SHOWCASE: Product[] = [];
 
-interface ProductSectionSliderProps {
+interface CategoryProductSectionProps {
   title: string;
   link: string;
   bannerImage?: string;
@@ -39,73 +40,15 @@ interface ProductSectionSliderProps {
   loading: boolean;
 }
 
-const ProductSectionSlider = React.memo(function ProductSectionSlider({ title, link, bannerImage, products, loading }: ProductSectionSliderProps) {
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const [canScrollLeft, setCanScrollLeft] = useState(false);
-  const [canScrollRight, setCanScrollRight] = useState(true);
-  const [activeDot, setActiveDot] = useState(0);
-
-  const displayProducts = products.length > 0 ? products : [];
-  const totalDots = Math.min(5, Math.max(2, Math.ceil(displayProducts.length / 2)));
-
-  const updateScrollState = useCallback(() => {
-    if (!scrollRef.current) return;
-    const { scrollLeft, scrollWidth, clientWidth } = scrollRef.current;
-    setCanScrollLeft(scrollLeft > 10);
-    setCanScrollRight(scrollLeft < scrollWidth - clientWidth - 10);
-
-    const maxScroll = scrollWidth - clientWidth;
-    if (maxScroll > 0) {
-      const progress = Math.min(1, Math.max(0, scrollLeft / maxScroll));
-      const idx = Math.min(totalDots - 1, Math.round(progress * (totalDots - 1)));
-      setActiveDot(idx);
-    }
-  }, [totalDots]);
-
-  useEffect(() => {
-    updateScrollState();
-    const el = scrollRef.current;
-    let timeoutId: any;
-    
-    const handleScroll = () => {
-      if (timeoutId) return;
-      timeoutId = setTimeout(() => {
-        updateScrollState();
-        timeoutId = null;
-      }, 50); // Throttle to 50ms
-    };
-
-    if (el) {
-      el.addEventListener('scroll', handleScroll, { passive: true });
-      return () => {
-        el.removeEventListener('scroll', handleScroll);
-        if (timeoutId) clearTimeout(timeoutId);
-      };
-    }
-  }, [displayProducts.length, updateScrollState]);
-
-  const scroll = useCallback((direction: 'left' | 'right') => {
-    if (!scrollRef.current) return;
-    const { clientWidth } = scrollRef.current;
-    const scrollAmount = clientWidth * 0.75;
-    scrollRef.current.scrollBy({
-      left: direction === 'left' ? -scrollAmount : scrollAmount,
-      behavior: 'smooth'
-    });
-  }, []);
-
-  const scrollToDot = useCallback((dotIndex: number) => {
-    if (!scrollRef.current) return;
-    const { scrollWidth, clientWidth } = scrollRef.current;
-    const maxScroll = scrollWidth - clientWidth;
-    if (maxScroll > 0 && totalDots > 1) {
-      const targetScroll = (dotIndex / (totalDots - 1)) * maxScroll;
-      scrollRef.current.scrollTo({
-        left: targetScroll,
-        behavior: 'smooth'
-      });
-    }
-  }, [totalDots]);
+const CategoryProductSection = React.memo(function CategoryProductSection({ 
+  title, 
+  link, 
+  bannerImage, 
+  products, 
+  loading 
+}: CategoryProductSectionProps) {
+  // Mobile: 2 columns * 3 rows = exactly 6 products (No horizontal sliding)
+  const displayProducts = useMemo(() => products.slice(0, 6), [products]);
 
   // If loading has finished and no real products exist for this section, do not render empty section
   if (!loading && displayProducts.length === 0) {
@@ -114,110 +57,156 @@ const ProductSectionSlider = React.memo(function ProductSectionSlider({ title, l
 
   return (
     <section className="space-y-2.5 sm:space-y-3.5">
-      {/* Category-Specific Banner (Fully Clickable Link, Responsive, Natural Aspect Ratio) */}
+      {/* Category-Specific Banner (Fully Clickable Link, Minimal Corner Radius rounded-[3px]) */}
       {bannerImage && (
         <Link
           to={link}
           aria-label={`Browse ${title}`}
-          className="block w-full overflow-hidden rounded-2xl sm:rounded-3xl shadow-2xs hover:shadow-md transition-all duration-300 group cursor-pointer"
+          className="block w-full overflow-hidden rounded-[3px] shadow-2xs hover:shadow-xs transition-all duration-300 group cursor-pointer"
         >
           <img
             src={bannerImage}
             alt={`${title} Banner`}
             loading="lazy"
-            className="w-full h-auto block object-cover rounded-2xl sm:rounded-3xl group-hover:scale-[1.01] transition-transform duration-500"
+            className="w-full h-auto block object-cover rounded-[3px] group-hover:scale-[1.008] transition-transform duration-500"
           />
         </Link>
       )}
 
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <h2 className="text-sm sm:text-xl md:text-2xl font-bold font-serif text-neutral-900 tracking-tight">
-            {title}
-          </h2>
-        </div>
-        <div className="flex items-center gap-2">
-          {/* Previous / Next Chevron Buttons for Desktop / Tablet */}
-          <div className="hidden sm:flex items-center gap-1">
-            <button
-              onClick={() => scroll('left')}
-              disabled={!canScrollLeft}
-              className={`p-1 rounded-full border border-neutral-200 transition-all ${
-                canScrollLeft 
-                  ? 'text-neutral-900 hover:bg-neutral-100 active:scale-95 cursor-pointer' 
-                  : 'text-neutral-300 opacity-40 cursor-not-allowed'
-              }`}
-              aria-label="Previous products"
-            >
-              <ChevronLeft size={15} />
-            </button>
-            <button
-              onClick={() => scroll('right')}
-              disabled={!canScrollRight}
-              className={`p-1 rounded-full border border-neutral-200 transition-all ${
-                canScrollRight 
-                  ? 'text-neutral-900 hover:bg-neutral-100 active:scale-95 cursor-pointer' 
-                  : 'text-neutral-300 opacity-40 cursor-not-allowed'
-              }`}
-              aria-label="Next products"
-            >
-              <ChevronRight size={15} />
-            </button>
-          </div>
-          <Link
-            to={link}
-            className="text-[11px] sm:text-sm font-bold text-neutral-900 hover:text-black flex items-center gap-1 hover:underline underline-offset-4"
-          >
-            <span>View All</span>
-            <ArrowRight size={12} className="sm:w-3.5 sm:h-3.5" />
-          </Link>
-        </div>
-      </div>
-
+      {/* Main Category Products Vertical Grid (2 columns on mobile, exactly 3 rows = 6 items; 3 cols on sm/md/lg) */}
       {loading && displayProducts.length === 0 ? (
-        <div className="flex gap-2.5 sm:gap-4 overflow-hidden">
-          {[...Array(2)].map((_, i) => (
-            <div key={i} className="w-[calc((100%-10px)/2)] sm:w-[calc((100%-42px)/4)] shrink-0">
-              <ProductSkeleton index={i} />
-            </div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-3 gap-2 sm:gap-3.5">
+          {[...Array(6)].map((_, i) => (
+            <ProductSkeleton key={i} index={i} />
           ))}
         </div>
       ) : (
-        <div
-          ref={scrollRef}
-          className="flex gap-2.5 sm:gap-4 overflow-x-auto scrollbar-none scroll-smooth pb-1 pt-0.5"
-          style={{ 
-            scrollbarWidth: 'none', 
-            msOverflowStyle: 'none',
-            WebkitOverflowScrolling: 'touch',
-            touchAction: 'pan-x pan-y'
-          }}
-        >
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-3 gap-2 sm:gap-3.5">
           {displayProducts.map((product, index) => (
-            <div 
-              key={product.id} 
-              className="w-[calc((100%-10px)/2)] sm:w-[calc((100%-42px)/4)] shrink-0 flex flex-col"
-            >
-              <ProductCard product={product} index={index} />
-            </div>
+            <ProductCard key={product.id} product={product} index={index} />
           ))}
         </div>
       )}
+    </section>
+  );
+});
 
-      {/* Slider Pagination Dots */}
-      <div className="flex justify-center items-center space-x-1.5 pt-0.5">
-        {Array.from({ length: totalDots }).map((_, dot) => (
-          <button
-            key={dot}
-            onClick={() => scrollToDot(dot)}
-            className={`transition-all rounded-full p-0 border-0 cursor-pointer ${
-              dot === activeDot 
-                ? 'w-3.5 h-1.5 bg-neutral-900' 
-                : 'w-1.5 h-1.5 bg-neutral-300 hover:bg-neutral-400'
-            }`}
-            aria-label={`Go to slide ${dot + 1}`}
-          />
-        ))}
+interface TrendingAutoStripProps {
+  products: Product[];
+  loading: boolean;
+}
+
+const TrendingAutoStrip: React.FC<TrendingAutoStripProps> = React.memo(({ products, loading }) => {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const isInteractingRef = useRef(false);
+  const resumeTimerRef = useRef<any>(null);
+
+  // Take top trending items (up to 12)
+  const baseItems = useMemo(() => products.slice(0, 12), [products]);
+
+  // Duplicate items for a continuous seamless infinite loop
+  const displayItems = useMemo(() => {
+    if (baseItems.length === 0) return [];
+    if (baseItems.length < 5) {
+      return [...baseItems, ...baseItems, ...baseItems, ...baseItems];
+    }
+    return [...baseItems, ...baseItems, ...baseItems];
+  }, [baseItems]);
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || displayItems.length === 0) return;
+
+    // Initialize scroll position in middle set so bidirectional scrolling loops cleanly
+    const setWidth = el.scrollWidth / 3;
+    if (el.scrollLeft === 0 && setWidth > 0) {
+      el.scrollLeft = setWidth;
+    }
+
+    let animId: number;
+    let lastTime = performance.now();
+    const pxPerSecond = 17; // Smooth, clearly moving auto-slide (~17px per second)
+
+    const step = (time: number) => {
+      const delta = (time - lastTime) / 1000;
+      lastTime = time;
+
+      if (!isInteractingRef.current && el) {
+        el.scrollLeft += pxPerSecond * Math.min(delta, 0.1);
+        const singleSet = el.scrollWidth / 3;
+        if (singleSet > 0) {
+          if (el.scrollLeft >= singleSet * 2) {
+            el.scrollLeft -= singleSet;
+          } else if (el.scrollLeft <= 0) {
+            el.scrollLeft += singleSet;
+          }
+        }
+      }
+      animId = requestAnimationFrame(step);
+    };
+
+    animId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(animId);
+  }, [displayItems.length]);
+
+  const pauseSlide = () => {
+    isInteractingRef.current = true;
+    if (resumeTimerRef.current) clearTimeout(resumeTimerRef.current);
+  };
+
+  const resumeSlide = (delay = 1200) => {
+    if (resumeTimerRef.current) clearTimeout(resumeTimerRef.current);
+    resumeTimerRef.current = setTimeout(() => {
+      isInteractingRef.current = false;
+    }, delay);
+  };
+
+  if (!loading && baseItems.length === 0) return null;
+
+  return (
+    <section 
+      className="w-full relative overflow-hidden py-0.5"
+      onMouseEnter={pauseSlide}
+      onMouseLeave={() => resumeSlide(400)}
+      onTouchStart={pauseSlide}
+      onTouchEnd={() => resumeSlide(1500)}
+      onMouseDown={pauseSlide}
+      onMouseUp={() => resumeSlide(1200)}
+    >
+      <div
+        ref={scrollRef}
+        className="flex gap-2 sm:gap-2.5 overflow-x-auto scrollbar-none py-1 px-0.5 cursor-grab active:cursor-grabbing select-none"
+        style={{
+          scrollbarWidth: 'none',
+          msOverflowStyle: 'none',
+          WebkitOverflowScrolling: 'touch',
+          touchAction: 'pan-x pan-y',
+        }}
+        onScroll={() => {
+          const el = scrollRef.current;
+          if (!el) return;
+          const setWidth = el.scrollWidth / 3;
+          if (setWidth > 0) {
+            if (el.scrollLeft >= setWidth * 2) {
+              el.scrollLeft -= setWidth;
+            } else if (el.scrollLeft <= 5) {
+              el.scrollLeft += setWidth;
+            }
+          }
+        }}
+      >
+        {loading && baseItems.length === 0 ? (
+          Array.from({ length: 6 }).map((_, i) => (
+            <div 
+              key={i} 
+              className="w-[86px] sm:w-[98px] md:w-[108px] shrink-0 aspect-[4/5] bg-neutral-200/70 rounded-lg sm:rounded-xl animate-pulse" 
+            />
+          ))
+        ) : (
+          displayItems.map((product, idx) => (
+            <CompactProductCard key={`${product.id}-${idx}`} product={product} />
+          ))
+        )}
       </div>
     </section>
   );
@@ -349,10 +338,10 @@ export default function Home() {
 
       <main className="max-w-7xl mx-auto px-2 sm:px-4 md:px-6 lg:px-8 pt-1.5 sm:pt-3 space-y-4 sm:space-y-6">
 
-        {/* 1. HERO SLIDER BANNER (Responsive Layout, Natural Aspect Ratio, Zero Cropping) */}
+        {/* 1. HERO SLIDER BANNER (Responsive Layout, Natural Aspect Ratio, Zero Cropping, Minimal Rounded Corners) */}
         <section 
           aria-label="Hero Carousel"
-          className="relative w-full max-w-full md:max-w-4xl lg:max-w-5xl xl:max-w-6xl mx-auto rounded-2xl sm:rounded-3xl overflow-hidden bg-neutral-100 shadow-2xs"
+          className="relative w-full max-w-full md:max-w-4xl lg:max-w-5xl xl:max-w-6xl mx-auto rounded-[3px] overflow-hidden bg-neutral-100 shadow-2xs"
         >
           <div className="relative w-full">
             {heroSlides.map((slide, index) => {
@@ -374,7 +363,7 @@ export default function Home() {
                       loading={index === 0 ? "eager" : "lazy"}
                       width={1376}
                       height={768}
-                      className="w-full h-auto block rounded-2xl sm:rounded-3xl"
+                      className="w-full h-auto block rounded-[3px]"
                     />
 
                     {/* Clean Shop Now Button on Bottom Left */}
@@ -424,6 +413,8 @@ export default function Home() {
               <Link
                 key={cat.id || cat.title}
                 to={cat.link || `/category/${cat.title}`}
+                title={cat.title}
+                aria-label={cat.title}
                 className="group flex flex-col items-center w-full text-center"
               >
                 <div className="w-full aspect-square rounded-2xl bg-[#F5F5F8] border border-neutral-200/80 p-1.5 sm:p-2.5 flex items-center justify-center overflow-hidden shadow-2xs group-hover:shadow-md group-hover:scale-103 transition-all duration-300">
@@ -443,23 +434,27 @@ export default function Home() {
                     </div>
                   )}
                 </div>
-                <span className="text-[11px] sm:text-xs font-semibold text-neutral-800 mt-1.5 group-hover:text-black truncate w-full">
-                  {cat.title}
-                </span>
               </Link>
             ))}
           </div>
         </section>
 
-        {/* 3. PRODUCT SHOWCASE SECTIONS (Category-Specific Banners & Products) */}
-        {/* Trending Now Slider (Strictly authentic uploaded products) */}
+        {/* 3. TRENDING NOW SECTION (With centered minimal heading & two thin lines matching TOP CATEGORIES) */}
         {(loading || allProducts.length > 0) && (
-          <ProductSectionSlider
-            title="Trending Now"
-            link="/shop"
-            products={allProducts.slice(0, 8)}
-            loading={loading}
-          />
+          <section className="space-y-3">
+            <div className="flex items-center justify-center gap-3 sm:gap-4 px-1 py-1">
+              <div className="flex-1 h-px bg-neutral-200" />
+              <h2 className="text-xs sm:text-sm font-bold tracking-wider uppercase text-neutral-900 select-none text-center shrink-0">
+                TRENDING NOW
+              </h2>
+              <div className="flex-1 h-px bg-neutral-200" />
+            </div>
+
+            <TrendingAutoStrip
+              products={allProducts}
+              loading={loading}
+            />
+          </section>
         )}
 
         {/* Dynamic Category Banners and Products for all managed categories */}
@@ -470,7 +465,7 @@ export default function Home() {
           const banner = cat.bannerImage || DEFAULT_CATEGORY_BANNERS[normalizeCategoryTitle(cat.title)];
 
           return (
-            <ProductSectionSlider
+            <CategoryProductSection
               key={cat.id || cat.title}
               title={`${cat.title}'s Collection`}
               link={cat.link || `/category/${encodeURIComponent(cat.title)}`}

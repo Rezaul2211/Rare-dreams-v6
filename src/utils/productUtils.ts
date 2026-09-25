@@ -12,10 +12,31 @@ export function calculateDiscount(product: Partial<Product> | null | undefined):
   if (typeof product.discount === 'number' && product.discount > 0) {
     return Math.round(product.discount);
   }
-  if (product.comparePrice && product.price && product.comparePrice > product.price) {
-    return Math.round(((product.comparePrice - product.price) / product.comparePrice) * 100);
+  const comp = product.comparePrice ?? product.originalPrice ?? (product as any).compare_price ?? (product as any).original_price;
+  if (comp && product.price && Number(comp) > Number(product.price)) {
+    return Math.round(((Number(comp) - Number(product.price)) / Number(comp)) * 100);
   }
   return 0;
+}
+
+/**
+ * Accurately extracts or calculates the strikethrough compare / original price for display.
+ */
+export function getProductComparePrice(product: Partial<Product> | null | undefined): number | undefined {
+  if (!product) return undefined;
+  const direct = product.comparePrice ?? product.originalPrice ?? (product as any).compare_price ?? (product as any).original_price;
+  if (direct !== undefined && direct !== null && !isNaN(Number(direct)) && Number(direct) > Number(product.price || 0)) {
+    return Number(direct);
+  }
+  // If discount percentage or discount exists and > 0, compute compare price if not explicitly set
+  const discount = product.discountPercentage ?? product.discount;
+  if (discount && Number(discount) > 0 && Number(discount) < 100 && product.price && Number(product.price) > 0) {
+    const calculated = Math.round(Number(product.price) / (1 - (Number(discount) / 100)));
+    if (calculated > Number(product.price)) {
+      return calculated;
+    }
+  }
+  return undefined;
 }
 
 /**
