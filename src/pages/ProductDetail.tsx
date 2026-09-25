@@ -41,6 +41,179 @@ import { getColorSwatch } from '../utils/colorUtils';
 import { usePublishedProducts, getCachedProductById, fetchSingleProduct } from '../hooks/usePublishedProducts';
 import { safeRandomUUID } from '../lib/uuid';
 
+interface RelatedProductsSubComponentProps {
+  products: Product[];
+  onSelectProduct: (p: Product) => void;
+}
+
+const MobileRelatedProducts = React.memo(({ products, onSelectProduct }: RelatedProductsSubComponentProps) => {
+  const isWishlisted = useWishlistStore(state => state.isWishlisted);
+  const toggleWishlist = useWishlistStore(state => state.toggleWishlist);
+
+  if (products.length === 0) return null;
+
+  return (
+    <div className="pt-3 space-y-2.5" style={{ contentVisibility: 'auto', containIntrinsicSize: '1px 160px' }}>
+      <div className="flex items-center justify-between">
+        <h3 className="text-sm sm:text-base font-black text-neutral-900">
+          সম্পর্কিত পণ্য
+        </h3>
+        <Link to="/shop" className="text-xs font-bold text-[#5B46E8] hover:underline flex items-center">
+          <span>সব দেখুন</span>
+          <ChevronRight size={14} />
+        </Link>
+      </div>
+
+      {/* Horizontal Compact Cards Row */}
+      <div className="flex gap-2.5 overflow-x-auto hide-scrollbar pb-1 -mx-1 px-1">
+        {products.map((item) => {
+          const itemId = item.id;
+          const itemImg = item.images?.[0] || item.image || '';
+          const itemPrice = item.price || 0;
+          const itemWishlisted = isWishlisted(itemId);
+
+          return (
+            <div
+              key={itemId}
+              onClick={() => onSelectProduct(item)}
+              className="w-[105px] sm:w-[115px] bg-white rounded-xl border border-neutral-200/80 p-1.5 shadow-2xs hover:shadow-xs transition-all cursor-pointer relative group shrink-0"
+            >
+              {/* Heart on top-right */}
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  toggleWishlist(itemId);
+                }}
+                className="absolute top-1.5 right-1.5 z-10 w-5 h-5 rounded-full bg-white/90 shadow-xs flex items-center justify-center text-neutral-400 hover:text-pink-500"
+              >
+                <Heart size={10} className={itemWishlisted ? "text-pink-500 fill-pink-500" : ""} />
+              </button>
+
+              {/* Small Square Image */}
+              <div className="w-full aspect-square rounded-lg overflow-hidden bg-[#F8F7FC] mb-1.5 flex items-center justify-center p-1">
+                {itemImg ? (
+                  <img 
+                    src={itemImg} 
+                    alt={item.name} 
+                    loading="lazy"
+                    decoding="async"
+                    className="w-full h-full object-cover rounded-md group-hover:scale-105 transition-transform" 
+                  />
+                ) : (
+                  <div className="text-[9px] text-neutral-400 font-medium">No image</div>
+                )}
+              </div>
+
+              {/* Product Name (1 line truncate) */}
+              <div className="text-[10px] font-semibold text-neutral-700 truncate text-center mb-0.5 px-0.5">
+                {item.name}
+              </div>
+
+              {/* Compact Price */}
+              <div className="text-[11.5px] font-black text-neutral-900 tracking-tight text-center">
+                ৳ {formatPrice(itemPrice)}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+});
+MobileRelatedProducts.displayName = 'MobileRelatedProducts';
+
+const DesktopRelatedProducts = React.memo(({ products, onSelectProduct }: RelatedProductsSubComponentProps) => {
+  const isWishlisted = useWishlistStore(state => state.isWishlisted);
+  const toggleWishlist = useWishlistStore(state => state.toggleWishlist);
+
+  if (products.length === 0) return null;
+
+  return (
+    <div className="space-y-4 mb-10" style={{ contentVisibility: 'auto', containIntrinsicSize: '1px 320px' }}>
+      <div className="flex items-center justify-between">
+        <h3 className="text-xl font-bold text-neutral-900">
+          You May Also Like (সম্পর্কিত পণ্য)
+        </h3>
+        <Link to="/shop" className="text-sm font-bold text-[#5B46E8] hover:underline flex items-center gap-1">
+          <span>সব দেখুন</span>
+          <ChevronRight size={16} />
+        </Link>
+      </div>
+
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 lg:gap-5">
+        {products.map((item) => {
+          const itemId = item.id;
+          const itemImg = item.images?.[0] || item.image || '';
+          const itemPrice = item.price || 0;
+          const itemWishlisted = isWishlisted(itemId);
+          const itemDiscount = calculateDiscount(item) || 0;
+
+          return (
+            <div
+              key={itemId}
+              onClick={() => onSelectProduct(item)}
+              className="bg-white rounded-2xl border border-neutral-200/80 p-3 shadow-2xs hover:shadow-md transition-all cursor-pointer relative group flex flex-col justify-between"
+            >
+              {/* Heart Wishlist Button on top-right */}
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  toggleWishlist(itemId);
+                }}
+                className="absolute top-4 right-4 z-10 w-7 h-7 rounded-full bg-white/90 backdrop-blur-xs shadow-xs flex items-center justify-center text-neutral-400 hover:text-pink-500 transition-colors"
+                aria-label="Wishlist"
+              >
+                <Heart size={14} className={itemWishlisted ? "text-pink-500 fill-pink-500" : ""} />
+              </button>
+
+              {/* Square Product Image */}
+              <div className="w-full aspect-square rounded-xl overflow-hidden bg-[#F8F7FC] mb-2.5 flex items-center justify-center p-2 relative">
+                {itemImg ? (
+                  <img 
+                    src={itemImg} 
+                    alt={item.name} 
+                    className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300" 
+                    loading="lazy"
+                    decoding="async"
+                  />
+                ) : (
+                  <div className="text-xs text-neutral-400 font-medium">No image</div>
+                )}
+              </div>
+
+              {/* Product Name & Pricing */}
+              <div className="space-y-1">
+                <div className="text-sm font-semibold text-neutral-800 line-clamp-1 group-hover:text-[#5B46E8] transition-colors">
+                  {item.name}
+                </div>
+
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="text-base font-extrabold text-neutral-950">
+                    ৳ {formatPrice(itemPrice)}
+                  </span>
+                  {item.comparePrice && item.comparePrice > itemPrice && (
+                    <span className="text-xs text-neutral-400 line-through">
+                      ৳ {formatPrice(item.comparePrice)}
+                    </span>
+                  )}
+                  {itemDiscount > 0 && (
+                    <span className="text-[10px] font-bold text-[#FF2D55] bg-[#FFE6EC] px-1.5 py-0.5 rounded-full">
+                      {itemDiscount}% off
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+});
+DesktopRelatedProducts.displayName = 'DesktopRelatedProducts';
+
 export default function ProductDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -94,6 +267,18 @@ export default function ProductDetail() {
     if (!id || !allPublishedProducts.length) return [];
     return allPublishedProducts.filter(p => p.id !== id).slice(0, 8);
   }, [id, allPublishedProducts]);
+
+  const handleRatingUpdate = useCallback((avgRating: number, totalCount: number) => {
+    setReviewSummary(prev => {
+      if (prev.avgRating === avgRating && prev.totalCount === totalCount) return prev;
+      return { avgRating, totalCount };
+    });
+  }, []);
+
+  const handleSelectRelatedProduct = useCallback((item: Product) => {
+    navigate(getProductPath(item));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [navigate]);
 
   useEffect(() => {
     let isMounted = true;
@@ -907,83 +1092,19 @@ ${selectedColor ? `🎨 রং: ${selectedColor}\n` : ''}${selectedSize ? `📏 
           {/* ========================================================= */}
           {/* RELATED PRODUCTS (REAL PUBLISHED STORE PRODUCTS ONLY)     */}
           {/* ========================================================= */}
-          {relatedProducts.length > 0 && (
-            <div className="pt-3 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm sm:text-base font-black text-neutral-900">
-                  সম্পর্কিত পণ্য
-                </h3>
-                <Link to="/shop" className="text-xs font-bold text-[#5B46E8] hover:underline flex items-center">
-                  <span>সব দেখুন</span>
-                  <ChevronRight size={14} />
-                </Link>
-              </div>
-
-              {/* Horizontal Compact Cards Row */}
-              <div className="flex gap-2.5 overflow-x-auto hide-scrollbar pb-1 -mx-1 px-1">
-                {relatedProducts.map((item) => {
-                  const itemId = item.id;
-                  const itemImg = item.images?.[0] || item.image || '';
-                  const itemPrice = item.price || 0;
-                  const itemWishlisted = isWishlisted(itemId);
-
-                  return (
-                    <div
-                      key={itemId}
-                      onClick={() => {
-                        navigate(getProductPath(item));
-                        window.scrollTo({ top: 0, behavior: 'smooth' });
-                      }}
-                      className="w-[105px] sm:w-[115px] bg-white rounded-xl border border-neutral-200/80 p-1.5 shadow-2xs hover:shadow-xs transition-all cursor-pointer relative group shrink-0"
-                    >
-                      {/* Heart on top-right */}
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          toggleWishlist(itemId);
-                        }}
-                        className="absolute top-1.5 right-1.5 z-10 w-5 h-5 rounded-full bg-white/90 shadow-xs flex items-center justify-center text-neutral-400 hover:text-pink-500"
-                      >
-                        <Heart size={10} className={itemWishlisted ? "text-pink-500 fill-pink-500" : ""} />
-                      </button>
-
-                      {/* Small Square Image */}
-                      <div className="w-full aspect-square rounded-lg overflow-hidden bg-[#F8F7FC] mb-1.5 flex items-center justify-center p-1">
-                        {itemImg ? (
-                          <img 
-                            src={itemImg || undefined} 
-                            alt={item.name} 
-                            className="w-full h-full object-cover rounded-md group-hover:scale-105 transition-transform" 
-                          />
-                        ) : (
-                          <div className="text-[9px] text-neutral-400 font-medium">No image</div>
-                        )}
-                      </div>
-
-                      {/* Product Name (1 line truncate) */}
-                      <div className="text-[10px] font-semibold text-neutral-700 truncate text-center mb-0.5 px-0.5">
-                        {item.name}
-                      </div>
-
-                      {/* Compact Price */}
-                      <div className="text-[11.5px] font-black text-neutral-900 tracking-tight text-center">
-                        ৳ {formatPrice(itemPrice)}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+          <MobileRelatedProducts 
+            products={relatedProducts} 
+            onSelectProduct={handleSelectRelatedProduct} 
+          />
 
           {/* ========================================================= */}
           {/* REVIEWS COMPONENT (GENUINE FIRESTORE DATA)                */}
           {/* ========================================================= */}
-          <div className="pt-4 border-t border-neutral-100">
+          <div className="pt-4 border-t border-neutral-100" style={{ contentVisibility: 'auto', containIntrinsicSize: '1px 350px' }}>
             <ProductReviews 
               productId={product.id} 
               productName={product.name} 
-              onRatingUpdate={(avg, count) => setReviewSummary({ avgRating: avg, totalCount: count })}
+              onRatingUpdate={handleRatingUpdate}
             />
           </div>
         </div>
@@ -1419,96 +1540,17 @@ ${selectedColor ? `🎨 রং: ${selectedColor}\n` : ''}${selectedSize ? `📏 
         </div>
 
         {/* 4. RELATED PRODUCTS GRID (4-5 PER ROW ON DESKTOP) */}
-        {relatedProducts.length > 0 && (
-          <div className="space-y-4 mb-10">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xl font-bold text-neutral-900">
-                You May Also Like (সম্পর্কিত পণ্য)
-              </h3>
-              <Link to="/shop" className="text-sm font-bold text-[#5B46E8] hover:underline flex items-center gap-1">
-                <span>সব দেখুন</span>
-                <ChevronRight size={16} />
-              </Link>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 lg:gap-5">
-              {relatedProducts.map((item) => {
-                const itemId = item.id;
-                const itemImg = item.images?.[0] || item.image || '';
-                const itemPrice = item.price || 0;
-                const itemWishlisted = isWishlisted(itemId);
-                const itemDiscount = calculateDiscount(item) || 0;
-
-                return (
-                  <div
-                    key={itemId}
-                    onClick={() => {
-                      navigate(getProductPath(item));
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
-                    className="bg-white rounded-2xl border border-neutral-200/80 p-3 shadow-2xs hover:shadow-md transition-all cursor-pointer relative group flex flex-col justify-between"
-                  >
-                    {/* Heart Wishlist Button on top-right */}
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        toggleWishlist(itemId);
-                      }}
-                      className="absolute top-4 right-4 z-10 w-7 h-7 rounded-full bg-white/90 backdrop-blur-xs shadow-xs flex items-center justify-center text-neutral-400 hover:text-pink-500 transition-colors"
-                      aria-label="Wishlist"
-                    >
-                      <Heart size={14} className={itemWishlisted ? "text-pink-500 fill-pink-500" : ""} />
-                    </button>
-
-                    {/* Square Product Image */}
-                    <div className="w-full aspect-square rounded-xl overflow-hidden bg-[#F8F7FC] mb-2.5 flex items-center justify-center p-2 relative">
-                      {itemImg ? (
-                        <img 
-                          src={itemImg} 
-                          alt={item.name} 
-                          className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300" 
-                          loading="lazy"
-                        />
-                      ) : (
-                        <div className="text-xs text-neutral-400 font-medium">No image</div>
-                      )}
-                    </div>
-
-                    {/* Product Name & Pricing */}
-                    <div className="space-y-1">
-                      <div className="text-sm font-semibold text-neutral-800 line-clamp-1 group-hover:text-[#5B46E8] transition-colors">
-                        {item.name}
-                      </div>
-
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="text-base font-extrabold text-neutral-950">
-                          ৳ {formatPrice(itemPrice)}
-                        </span>
-                        {item.comparePrice && item.comparePrice > itemPrice && (
-                          <span className="text-xs text-neutral-400 line-through">
-                            ৳ {formatPrice(item.comparePrice)}
-                          </span>
-                        )}
-                        {itemDiscount > 0 && (
-                          <span className="text-[10px] font-bold text-[#FF2D55] bg-[#FFE6EC] px-1.5 py-0.5 rounded-full">
-                            {itemDiscount}% off
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
+        <DesktopRelatedProducts 
+          products={relatedProducts} 
+          onSelectProduct={handleSelectRelatedProduct} 
+        />
 
         {/* 5. CUSTOMER REVIEWS (GENUINE FULL-WIDTH DESKTOP SECTION) */}
-        <div className="bg-white rounded-3xl p-6 xl:p-8 border border-neutral-200/70 shadow-xs mb-10">
+        <div className="bg-white rounded-3xl p-6 xl:p-8 border border-neutral-200/70 shadow-xs mb-10" style={{ contentVisibility: 'auto', containIntrinsicSize: '1px 450px' }}>
           <ProductReviews 
             productId={product.id} 
             productName={product.name} 
-            onRatingUpdate={(avg, count) => setReviewSummary({ avgRating: avg, totalCount: count })}
+            onRatingUpdate={handleRatingUpdate}
           />
         </div>
 

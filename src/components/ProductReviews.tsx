@@ -26,7 +26,10 @@ interface ProductReviewsProps {
   onRatingUpdate?: (avgRating: number, totalCount: number) => void;
 }
 
-export const ProductReviews: React.FC<ProductReviewsProps> = ({
+// In-memory reviews cache per productId to prevent duplicate network fetches across renders & viewports
+const reviewsCache = new Map<string, Review[]>();
+
+export const ProductReviews: React.FC<ProductReviewsProps> = React.memo(({
   productId,
   productName,
   onRatingUpdate
@@ -34,8 +37,8 @@ export const ProductReviews: React.FC<ProductReviewsProps> = ({
   const { user } = useAuthStore();
   const { language } = useLanguageStore();
 
-  const [reviews, setReviews] = useState<Review[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [reviews, setReviews] = useState<Review[]>(() => reviewsCache.get(productId) || []);
+  const [loading, setLoading] = useState(() => !reviewsCache.has(productId));
   const [showForm, setShowForm] = useState(false);
 
   // Form states (start blank)
@@ -69,15 +72,29 @@ export const ProductReviews: React.FC<ProductReviewsProps> = ({
     }
   });
 
-  // Fetch reviews from Supabase
+  // Fetch reviews from Supabase with instant cache read
   useEffect(() => {
     let isMounted = true;
+    
+    // If already in cache, notify parent and avoid redundant fetch
+    const cached = reviewsCache.get(productId);
+    if (cached) {
+      setReviews(cached);
+      setLoading(false);
+      const total = cached.length;
+      const sum = cached.reduce((acc, r) => acc + (r.rating || 5), 0);
+      const avg = total > 0 ? Number((sum / total).toFixed(1)) : 0;
+      if (onRatingUpdate) onRatingUpdate(avg, total);
+      return;
+    }
+
     const fetchReviews = async () => {
       try {
         setLoading(true);
         const fetched = await getSupabaseReviews(productId);
 
         if (isMounted) {
+          reviewsCache.set(productId, fetched);
           setReviews(fetched);
           
           // Compute authentic average rating and count
@@ -106,7 +123,7 @@ export const ProductReviews: React.FC<ProductReviewsProps> = ({
     return () => {
       isMounted = false;
     };
-  }, [productId]);
+  }, [productId, onRatingUpdate]);
 
 
 
@@ -734,4 +751,6 @@ export const ProductReviews: React.FC<ProductReviewsProps> = ({
       )}
     </section>
   );
-};
+});
+
+ProductReviews.displayName = 'ProductReviews';

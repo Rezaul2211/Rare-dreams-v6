@@ -11,8 +11,8 @@ interface CompactProductCardProps {
 }
 
 export const CompactProductCard: React.FC<CompactProductCardProps> = React.memo(({ product }) => {
-  const { isWishlisted, toggleWishlist } = useWishlistStore();
-  const favorited = isWishlisted(product.id);
+  const favorited = useWishlistStore(React.useCallback((state) => state.wishlistIds.includes(product.id), [product.id]));
+  const toggleWishlist = useWishlistStore((state) => state.toggleWishlist);
   const discountPct = calculateDiscount(product);
   const comparePrice = getProductComparePrice(product);
 

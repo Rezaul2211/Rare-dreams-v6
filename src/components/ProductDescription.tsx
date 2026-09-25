@@ -6,7 +6,7 @@ interface ProductDescriptionProps {
   product: Product;
 }
 
-export const ProductDescription: React.FC<ProductDescriptionProps> = ({ product }) => {
+export const ProductDescription: React.FC<ProductDescriptionProps> = React.memo(({ product }) => {
   const [isExpanded, setIsExpanded] = useState<boolean>(false);
 
   const rawDescription = (product?.description || '').trim();
@@ -185,5 +185,7 @@ export const ProductDescription: React.FC<ProductDescriptionProps> = ({ product 
       )}
     </section>
   );
-};
+});
+
+ProductDescription.displayName = 'ProductDescription';
 

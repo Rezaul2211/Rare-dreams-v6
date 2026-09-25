@@ -13,6 +13,35 @@ interface LazyImageProps extends React.ImgHTMLAttributes<HTMLImageElement> {
 // Ultra-lightweight base64 SVG shimmer blur placeholder (< 200 bytes)
 const DEFAULT_BLUR_SVG = "data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 500'%3E%3Cfilter id='b' color-interpolation-filters='sRGB'%3E%3CfeGaussianBlur stdDeviation='18'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' fill='%23F1F3F5'/%3E%3Crect width='100%25' height='100%25' fill='%23E9ECEF' filter='url(%23b)' opacity='0.7'/%3E%3C/svg%3E";
 
+// Shared singleton IntersectionObserver for zero-overhead lazy loading
+type ObserverCallback = () => void;
+const observerCallbacks = new Map<Element, ObserverCallback>();
+
+let sharedObserver: IntersectionObserver | null = null;
+
+function getSharedObserver(): IntersectionObserver | null {
+  if (typeof window === 'undefined' || !('IntersectionObserver' in window)) return null;
+  if (!sharedObserver) {
+    sharedObserver = new IntersectionObserver(
+      (entries) => {
+        for (let i = 0; i < entries.length; i++) {
+          const entry = entries[i];
+          if (entry.isIntersecting) {
+            const cb = observerCallbacks.get(entry.target);
+            if (cb) {
+              cb();
+              observerCallbacks.delete(entry.target);
+              sharedObserver?.unobserve(entry.target);
+            }
+          }
+        }
+      },
+      { rootMargin: '350px 0px', threshold: 0.01 }
+    );
+  }
+  return sharedObserver;
+}
+
 export const LazyImage = memo(({ 
   src, 
   alt = '', 
@@ -29,31 +58,27 @@ export const LazyImage = memo(({
   const imgRef = useRef<HTMLImageElement>(null);
 
   useEffect(() => {
-    if (priority) {
-      setIsInView(true);
-      return;
-    }
+    if (priority || isInView) return;
 
     const container = containerRef.current;
     if (!container) return;
 
-    // Use IntersectionObserver to start loading when within 250px of viewport
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setIsInView(true);
-          observer.disconnect();
-        }
-      },
-      { rootMargin: '300px 0px', threshold: 0.01 }
-    );
+    const observer = getSharedObserver();
+    if (!observer) {
+      setIsInView(true);
+      return;
+    }
 
+    observerCallbacks.set(container, () => {
+      setIsInView(true);
+    });
     observer.observe(container);
 
     return () => {
-      observer.disconnect();
+      observerCallbacks.delete(container);
+      observer.unobserve(container);
     };
-  }, [priority]);
+  }, [priority, isInView]);
 
   useEffect(() => {
     setIsLoaded(false);

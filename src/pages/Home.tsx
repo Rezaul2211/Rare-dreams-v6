@@ -97,9 +97,11 @@ interface TrendingAutoStripProps {
 }
 
 const TrendingAutoStrip: React.FC<TrendingAutoStripProps> = React.memo(({ products, loading }) => {
+  const containerRef = useRef<HTMLElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const isInteractingRef = useRef(false);
   const resumeTimerRef = useRef<any>(null);
+  const [isInViewport, setIsInViewport] = useState(true);
 
   // Take top trending items (up to 12)
   const baseItems = useMemo(() => products.slice(0, 12), [products]);
@@ -113,9 +115,24 @@ const TrendingAutoStrip: React.FC<TrendingAutoStripProps> = React.memo(({ produc
     return [...baseItems, ...baseItems, ...baseItems];
   }, [baseItems]);
 
+  // Pause RAF loop when scrolled out of viewport
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setIsInViewport(entry.isIntersecting);
+      },
+      { rootMargin: '150px 0px' }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   useEffect(() => {
     const el = scrollRef.current;
-    if (!el || displayItems.length === 0) return;
+    if (!el || displayItems.length === 0 || !isInViewport) return;
 
     // Initialize scroll position in middle set so bidirectional scrolling loops cleanly
     const setWidth = el.scrollWidth / 3;
@@ -147,7 +164,7 @@ const TrendingAutoStrip: React.FC<TrendingAutoStripProps> = React.memo(({ produc
 
     animId = requestAnimationFrame(step);
     return () => cancelAnimationFrame(animId);
-  }, [displayItems.length]);
+  }, [displayItems.length, isInViewport]);
 
   const pauseSlide = () => {
     isInteractingRef.current = true;
@@ -165,6 +182,7 @@ const TrendingAutoStrip: React.FC<TrendingAutoStripProps> = React.memo(({ produc
 
   return (
     <section 
+      ref={containerRef}
       className="w-full relative overflow-hidden py-0.5"
       onMouseEnter={pauseSlide}
       onMouseLeave={() => resumeSlide(400)}
@@ -211,10 +229,85 @@ const TrendingAutoStrip: React.FC<TrendingAutoStripProps> = React.memo(({ produc
     </section>
   );
 });
+TrendingAutoStrip.displayName = 'TrendingAutoStrip';
 
-export default function Home() {
+interface HeroCarouselProps {
+  slides: BannerSlide[];
+}
+
+const HeroCarousel = React.memo(({ slides }: HeroCarouselProps) => {
   const [currentSlide, setCurrentSlide] = useState(0);
 
+  useEffect(() => {
+    if (slides.length <= 1) return;
+    const timer = setInterval(() => {
+      setCurrentSlide((prev) => (prev + 1) % slides.length);
+    }, 6000);
+    return () => clearInterval(timer);
+  }, [slides.length]);
+
+  return (
+    <section 
+      aria-label="Hero Carousel"
+      className="relative w-full max-w-full md:max-w-4xl lg:max-w-5xl xl:max-w-6xl mx-auto rounded-[3px] overflow-hidden bg-neutral-100 shadow-2xs"
+    >
+      <div className="relative w-full">
+        {slides.map((slide, index) => {
+          const isActive = index === currentSlide;
+          return (
+            <div
+              key={slide.id || index}
+              className={`w-full transition-opacity duration-700 ease-in-out ${
+                isActive 
+                  ? 'relative opacity-100 z-10 pointer-events-auto' 
+                  : 'absolute inset-0 opacity-0 z-0 pointer-events-none'
+              }`}
+            >
+              <Link to={slide.link || '/shop'} className="block w-full relative cursor-pointer group">
+                <img
+                  src={slide.image || undefined}
+                  alt={slide.title || 'Banner'}
+                  loading={index === 0 ? "eager" : "lazy"}
+                  decoding="async"
+                  width={1376}
+                  height={768}
+                  className="w-full h-auto block rounded-[3px]"
+                />
+                <div className="absolute bottom-3 left-3 sm:bottom-6 sm:left-8 z-20">
+                  <span
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-5 sm:py-2.5 rounded-full text-[11px] sm:text-xs md:text-sm font-bold bg-neutral-950/90 hover:bg-neutral-950 text-white active:scale-95 transition-all shadow-md backdrop-blur-xs group-hover:scale-105"
+                  >
+                    <span>Shop Now</span>
+                    <ArrowRight size={12} className="sm:w-3.5 sm:h-3.5" />
+                  </span>
+                </div>
+              </Link>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Hero Slider Pagination Dots */}
+      <div className="absolute bottom-2 sm:bottom-3.5 left-1/2 -translate-x-1/2 z-30 flex items-center space-x-1.5">
+        {slides.map((_, idx) => (
+          <button
+            key={idx}
+            onClick={() => setCurrentSlide(idx)}
+            aria-label={`Go to slide ${idx + 1}`}
+            className={`transition-all duration-300 rounded-full cursor-pointer ${
+              currentSlide === idx
+                ? 'w-4 h-1 bg-neutral-900 shadow-xs'
+                : 'w-1 h-1 bg-neutral-400/60 hover:bg-neutral-600'
+            }`}
+          />
+        ))}
+      </div>
+    </section>
+  );
+});
+HeroCarousel.displayName = 'HeroCarousel';
+
+export default function Home() {
   // Read instantly from localStorage cache to prevent any 1-second delay / old image flash on initial load
   const [heroSlides, setHeroSlides] = useState<BannerSlide[]>(() => {
     try {
@@ -282,29 +375,25 @@ export default function Home() {
     return () => { isMounted = false; };
   }, [setCategoriesFromHomepage]);
 
-  // Auto-slide timer for Hero Slider
-  useEffect(() => {
-    if (heroSlides.length <= 1) return;
-    const timer = setInterval(() => {
-      setCurrentSlide((prev) => (prev + 1) % heroSlides.length);
-    }, 6000);
-    return () => clearInterval(timer);
-  }, [heroSlides.length]);
-
-  // Reusable category products matching helper for all managed categories
-  const getCategoryProducts = useCallback((catTitle: string) => {
-    const norm = catTitle.toLowerCase().trim();
-    return allProducts.filter(p => {
-      if (!p.category) return false;
-      const pCat = p.category.toLowerCase().trim();
-      if (pCat === norm) return true;
-      if (norm === 'men') return matchesCategoryGroup(p.category, 'men');
-      if (norm === 'women') return matchesCategoryGroup(p.category, 'women');
-      if (norm === 'kids') return matchesCategoryGroup(p.category, 'kids');
-      if (norm === 'footwear') return matchesCategoryGroup(p.category, 'footwear');
-      return pCat.includes(norm) || norm.includes(pCat);
+  // Pre-calculate category products mapping with useMemo so renders are O(1)
+  const categoryProductsMap = useMemo(() => {
+    const map = new Map<string, Product[]>();
+    storeCategories.forEach(cat => {
+      const norm = cat.title.toLowerCase().trim();
+      const matched = allProducts.filter(p => {
+        if (!p.category) return false;
+        const pCat = p.category.toLowerCase().trim();
+        if (pCat === norm) return true;
+        if (norm === 'men') return matchesCategoryGroup(p.category, 'men');
+        if (norm === 'women') return matchesCategoryGroup(p.category, 'women');
+        if (norm === 'kids') return matchesCategoryGroup(p.category, 'kids');
+        if (norm === 'footwear') return matchesCategoryGroup(p.category, 'footwear');
+        return pCat.includes(norm) || norm.includes(pCat);
+      });
+      map.set(cat.title, matched);
     });
-  }, [allProducts]);
+    return map;
+  }, [allProducts, storeCategories]);
 
   // 4 Main Categories (Men, Women, Kids, Footwear)
   const displayCategories = React.useMemo(() => {
@@ -338,65 +427,8 @@ export default function Home() {
 
       <main className="max-w-7xl mx-auto px-2 sm:px-4 md:px-6 lg:px-8 pt-1.5 sm:pt-3 space-y-4 sm:space-y-6">
 
-        {/* 1. HERO SLIDER BANNER (Responsive Layout, Natural Aspect Ratio, Zero Cropping, Minimal Rounded Corners) */}
-        <section 
-          aria-label="Hero Carousel"
-          className="relative w-full max-w-full md:max-w-4xl lg:max-w-5xl xl:max-w-6xl mx-auto rounded-[3px] overflow-hidden bg-neutral-100 shadow-2xs"
-        >
-          <div className="relative w-full">
-            {heroSlides.map((slide, index) => {
-              const isActive = index === currentSlide;
-              return (
-                <div
-                  key={slide.id || index}
-                  className={`w-full transition-opacity duration-700 ease-in-out ${
-                    isActive 
-                      ? 'relative opacity-100 z-10 pointer-events-auto' 
-                      : 'absolute inset-0 opacity-0 z-0 pointer-events-none'
-                  }`}
-                >
-                  {/* Responsive Crystal Clear Banner Image */}
-                  <Link to={slide.link || '/shop'} className="block w-full relative cursor-pointer group">
-                    <img
-                      src={slide.image || undefined}
-                      alt={slide.title || 'Banner'}
-                      loading={index === 0 ? "eager" : "lazy"}
-                      width={1376}
-                      height={768}
-                      className="w-full h-auto block rounded-[3px]"
-                    />
-
-                    {/* Clean Shop Now Button on Bottom Left */}
-                    <div className="absolute bottom-3 left-3 sm:bottom-6 sm:left-8 z-20">
-                      <span
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-5 sm:py-2.5 rounded-full text-[11px] sm:text-xs md:text-sm font-bold bg-neutral-950/90 hover:bg-neutral-950 text-white active:scale-95 transition-all shadow-md backdrop-blur-xs group-hover:scale-105"
-                      >
-                        <span>Shop Now</span>
-                        <ArrowRight size={12} className="sm:w-3.5 sm:h-3.5" />
-                      </span>
-                    </div>
-                  </Link>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Hero Slider Pagination Dots */}
-          <div className="absolute bottom-2 sm:bottom-3.5 left-1/2 -translate-x-1/2 z-30 flex items-center space-x-1.5">
-            {heroSlides.map((_, idx) => (
-              <button
-                key={idx}
-                onClick={() => setCurrentSlide(idx)}
-                aria-label={`Go to slide ${idx + 1}`}
-                className={`transition-all duration-300 rounded-full cursor-pointer ${
-                  currentSlide === idx
-                    ? 'w-4 h-1 bg-neutral-900 shadow-xs'
-                    : 'w-1 h-1 bg-neutral-400/60 hover:bg-neutral-600'
-                }`}
-              />
-            ))}
-          </div>
-        </section>
+        {/* 1. HERO SLIDER BANNER (Isolated component with zero re-renders to parent) */}
+        <HeroCarousel slides={heroSlides} />
 
         {/* 2. 4 CATEGORY CARDS (Perfect 4-Grid Balanced Sizing without Blank Space) */}
         <section className="space-y-3">
@@ -459,7 +491,7 @@ export default function Home() {
 
         {/* Dynamic Category Banners and Products for all managed categories */}
         {storeCategories.map((cat) => {
-          const catProducts = getCategoryProducts(cat.title);
+          const catProducts = categoryProductsMap.get(cat.title) || [];
           if (!loading && catProducts.length === 0) return null;
 
           const banner = cat.bannerImage || DEFAULT_CATEGORY_BANNERS[normalizeCategoryTitle(cat.title)];

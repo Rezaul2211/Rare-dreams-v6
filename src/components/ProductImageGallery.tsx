@@ -1,4 +1,4 @@
-import React, { useRef, useCallback } from 'react';
+import React, { useRef, useCallback, memo } from 'react';
 import { 
   ChevronLeft, 
   ChevronRight, 
@@ -10,7 +10,6 @@ import {
   X, 
   Image as ImageIcon 
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
 import { clsx } from 'clsx';
 
 interface ProductImageGalleryProps {
@@ -29,7 +28,7 @@ interface ProductImageGalleryProps {
   onToggleVideo?: (active: boolean) => void;
 }
 
-export const ProductImageGallery: React.FC<ProductImageGalleryProps> = ({
+export const ProductImageGallery: React.FC<ProductImageGalleryProps> = memo(({
   images,
   selectedImageIndex,
   onSelectImage,
@@ -115,6 +114,7 @@ export const ProductImageGallery: React.FC<ProductImageGalleryProps> = ({
                     referrerPolicy="no-referrer"
                     className="w-full h-full object-contain rounded-xl select-none"
                     loading="lazy"
+                    decoding="async"
                   />
                 ) : (
                   <div className="w-full h-full bg-neutral-100 rounded-xl" />
@@ -143,6 +143,8 @@ export const ProductImageGallery: React.FC<ProductImageGalleryProps> = ({
                   alt="Video thumbnail"
                   referrerPolicy="no-referrer"
                   className="w-full h-full object-contain rounded-xl select-none opacity-85"
+                  loading="lazy"
+                  decoding="async"
                 />
               ) : (
                 <div className="w-full h-full bg-neutral-100 rounded-xl" />
@@ -324,28 +326,23 @@ export const ProductImageGallery: React.FC<ProductImageGalleryProps> = ({
               </>
             )}
 
-            {/* Smooth Animated Main Image */}
+            {/* Smooth CSS-Accelerated Main Image */}
             <div className="w-full h-full flex items-center justify-center p-3.5 sm:p-5">
-              <AnimatePresence mode="wait">
-                {activeImage ? (
-                  <motion.img
-                    key={selectedImageIndex}
-                    initial={{ opacity: 0, scale: 0.98 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 1.01 }}
-                    transition={{ duration: 0.25, ease: "easeOut" }}
-                    src={activeImage}
-                    alt={productName}
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-contain select-none pointer-events-none drop-shadow-[0_4px_16px_rgba(0,0,0,0.06)]"
-                    loading="eager"
-                  />
-                ) : (
-                  <div className="w-full h-full bg-neutral-100 rounded-2xl flex items-center justify-center text-neutral-400 text-xs font-medium">
-                    কোন ছবি নেই
-                  </div>
-                )}
-              </AnimatePresence>
+              {activeImage ? (
+                <img
+                  key={activeImage}
+                  src={activeImage}
+                  alt={productName}
+                  decoding="async"
+                  loading="eager"
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-contain select-none pointer-events-none transition-opacity duration-200 ease-out"
+                />
+              ) : (
+                <div className="w-full h-full bg-neutral-100 rounded-2xl flex items-center justify-center text-neutral-400 text-xs font-medium">
+                  কোন ছবি নেই
+                </div>
+              )}
             </div>
 
             {/* Bottom Carousel Indicator Dots */}
@@ -377,4 +374,6 @@ export const ProductImageGallery: React.FC<ProductImageGalleryProps> = ({
       </div>
     </div>
   );
-};
+});
+
+ProductImageGallery.displayName = 'ProductImageGallery';
