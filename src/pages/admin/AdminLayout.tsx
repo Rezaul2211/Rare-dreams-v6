@@ -57,7 +57,32 @@ export default function AdminLayout() {
 
   return (
     <div className="flex flex-col flex-1 w-full bg-[#F8F9FC] font-sans antialiased min-h-screen">
-      <div className="flex flex-1 relative min-w-0 max-w-7xl mx-auto w-full">
+      <div className="flex flex-col lg:flex-row flex-1 relative min-w-0 max-w-7xl mx-auto w-full">
+        {/* Mobile Horizontal Admin Sub-Navigation */}
+        <div className="lg:hidden w-full bg-white border-b border-neutral-200/80 sticky top-0 z-20 shadow-2xs">
+          <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none px-3 py-2">
+            {navItems.map((item) => {
+              const isActive = item.path === '/admin' 
+                ? location.pathname === '/admin' 
+                : location.pathname.startsWith(item.path);
+              return (
+                <Link
+                  key={item.name}
+                  to={item.path}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full shrink-0 text-xs font-bold transition-all ${
+                    isActive
+                      ? 'bg-neutral-900 text-white shadow-xs'
+                      : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200/70'
+                  }`}
+                >
+                  <item.icon size={13} />
+                  <span>{item.name}</span>
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+
         {/* Desktop Admin Left Sidebar */}
         <aside className="hidden lg:flex w-60 shrink-0 bg-white border-r border-neutral-200/80 flex-col sticky top-[100px] h-[calc(100vh-120px)] my-4 ml-4 rounded-2xl shadow-xs overflow-hidden">
           {/* Admin Profile Box */}
@@ -121,7 +146,7 @@ export default function AdminLayout() {
         </aside>
 
         {/* Main Content Area */}
-        <main className="flex-1 min-w-0 w-full max-w-full overflow-x-hidden flex flex-col p-3 sm:p-5 lg:p-6 pb-20 lg:pb-12">
+        <main className="flex-1 min-w-0 w-full max-w-full overflow-x-hidden flex flex-col p-3 sm:p-5 lg:p-6 pb-28 lg:pb-12">
           <Outlet />
         </main>
       </div>

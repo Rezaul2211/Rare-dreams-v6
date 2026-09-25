@@ -597,13 +597,13 @@ function LayoutInner() {
       {/* Background Push Notification Opt-in Prompt */}
       {!location.pathname.startsWith('/admin') && <PushNotificationPrompt />}
 
-      {/* Floating Lightweight Mobile Bottom Navigation (Hidden on Checkout, Product Detail, and Admin pages) */}
-      {!location.pathname.startsWith('/checkout') && !location.pathname.startsWith('/product') && !location.pathname.startsWith('/admin') && typeof document !== 'undefined' && document.body && createPortal(
+      {/* Floating Lightweight Mobile Bottom Navigation (Always Visible on Mobile for Customers and Admin) */}
+      {!location.pathname.startsWith('/checkout') && !location.pathname.startsWith('/product') && typeof document !== 'undefined' && document.body && createPortal(
         <nav 
           aria-label="Mobile Navigation"
           className="md:hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-[990] pointer-events-auto"
         >
-          <div className="bg-white/95 border border-neutral-200/90 shadow-lg rounded-[26px] p-1.5 flex items-center gap-2 xs:gap-3 justify-around min-w-[260px]">
+          <div className="bg-white/95 backdrop-blur-md border border-neutral-200/90 shadow-lg rounded-[26px] p-1.5 flex items-center gap-1.5 xs:gap-2 sm:gap-2.5 justify-around min-w-[260px]">
             {/* 1. Home */}
             {(() => {
               const isActive = location.pathname === '/';
@@ -612,7 +612,7 @@ function LayoutInner() {
                   to="/"
                   onClick={scrollToTop}
                   aria-label="Home"
-                  className="relative w-11 h-11 flex items-center justify-center rounded-[16px] transition-transform active:scale-90"
+                  className="relative w-10.5 h-10.5 flex items-center justify-center rounded-[16px] transition-transform active:scale-90"
                 >
                   {isActive && (
                     <motion.div 
@@ -639,7 +639,7 @@ function LayoutInner() {
                   to="/shop"
                   onClick={scrollToTop}
                   aria-label="Explore Shop"
-                  className="relative w-11 h-11 flex items-center justify-center rounded-[16px] transition-transform active:scale-90"
+                  className="relative w-10.5 h-10.5 flex items-center justify-center rounded-[16px] transition-transform active:scale-90"
                 >
                   {isActive && (
                     <motion.div 
@@ -667,7 +667,7 @@ function LayoutInner() {
                   to="/cart"
                   onClick={scrollToTop}
                   aria-label="Cart"
-                  className={`relative w-11 h-11 flex items-center justify-center rounded-[16px] transition-transform active:scale-90 ${isCartBouncing ? 'scale-115' : ''}`}
+                  className={`relative w-10.5 h-10.5 flex items-center justify-center rounded-[16px] transition-transform active:scale-90 ${isCartBouncing ? 'scale-115' : ''}`}
                 >
                   {isActive && (
                     <motion.div 
@@ -701,7 +701,7 @@ function LayoutInner() {
                   to={user ? '/account' : '/login'}
                   onClick={scrollToTop}
                   aria-label="Account"
-                  className="relative w-11 h-11 flex items-center justify-center rounded-[16px] transition-transform active:scale-90"
+                  className="relative w-10.5 h-10.5 flex items-center justify-center rounded-[16px] transition-transform active:scale-90"
                 >
                   {isActive && (
                     <motion.div 
@@ -714,6 +714,37 @@ function LayoutInner() {
                     size={20} 
                     className={`relative z-10 transition-colors duration-200 ${
                       isActive ? 'text-white stroke-[2.2]' : 'text-neutral-800 hover:text-black stroke-[2]'
+                    }`} 
+                  />
+                </Link>
+              );
+            })()}
+
+            {/* 5. Admin Panel Button (Visible for Admin Users & When on Admin Routes) */}
+            {(() => {
+              const isAdmin = user && (user.role === 'admin' || user.role === 'seller' || user.email?.toLowerCase().trim() === 'xmrezaul.karim998@gmail.com');
+              const isOnAdmin = location.pathname.startsWith('/admin');
+              if (!isAdmin && !isOnAdmin) return null;
+
+              const isActive = isOnAdmin;
+              return (
+                <Link
+                  to="/admin"
+                  onClick={scrollToTop}
+                  aria-label="Admin Control"
+                  className="relative w-10.5 h-10.5 flex items-center justify-center rounded-[16px] transition-transform active:scale-90"
+                >
+                  {isActive && (
+                    <motion.div 
+                      layoutId="mobileNavActivePill" 
+                      className="absolute inset-0 bg-[#18181A] rounded-[16px] shadow-sm z-0"
+                      transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                    />
+                  )}
+                  <ShieldCheck 
+                    size={20} 
+                    className={`relative z-10 transition-colors duration-200 ${
+                      isActive ? 'text-amber-400 stroke-[2.2]' : 'text-amber-600 hover:text-amber-700 stroke-[2]'
                     }`} 
                   />
                 </Link>
