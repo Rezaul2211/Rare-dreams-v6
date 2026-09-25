@@ -243,7 +243,7 @@ export default function AdminSettings() {
     setStoreForm(prev => ({ ...prev, [field]: value }));
   };
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>, type: "banner" | "category", index: number) => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>, type: "banner" | "category" | "categoryBanner", index: number) => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > 15 * 1024 * 1024) {
@@ -252,14 +252,17 @@ export default function AdminSettings() {
     }
     setUploadingIndex({ type, index });
     try {
+      const folder = type === "banner" ? "banners" : type === "categoryBanner" ? "category-banners" : "categories";
       const url = await uploadToSupabaseStorage(
         file,
         "website-assets",
-        type === "banner" ? "banners" : "categories",
+        folder,
         file.type || "image/jpeg"
       );
       if (type === "banner") {
         handleBannerChange(index, "image", url);
+      } else if (type === "categoryBanner") {
+        handleCategoryChange(index, "bannerImage", url);
       } else {
         handleCategoryChange(index, "image", url);
       }
@@ -938,40 +941,86 @@ export default function AdminSettings() {
                 />
               </div>
 
-              {/* Image Preview Box */}
-              <div className="relative aspect-[4/3] rounded-xl overflow-hidden bg-neutral-200 border border-neutral-300">
-                <img 
-                  src={cat.image || 'https://via.placeholder.com/400x300'} 
-                  alt={cat.title}
-                  className="w-full h-full object-cover"
-                />
+              {/* Category Card Thumbnail (for Top Categories grid) */}
+              <div className="space-y-2">
+                <label className="block text-[10px] font-bold uppercase text-neutral-500">
+                  Category Card Thumbnail (Top Categories)
+                </label>
+                <div className="relative aspect-[4/3] rounded-xl overflow-hidden bg-neutral-200 border border-neutral-300">
+                  <img 
+                    src={cat.image || 'https://via.placeholder.com/400x300'} 
+                    alt={cat.title}
+                    className="w-full h-full object-cover"
+                  />
+                  {uploadingIndex?.type === 'category' && uploadingIndex?.index === index && (
+                    <div className="absolute inset-0 bg-black/60 flex items-center justify-center text-white text-xs font-bold gap-1.5">
+                      <RefreshCw size={14} className="animate-spin" /> Uploading...
+                    </div>
+                  )}
+                </div>
+                <div>
+                  <input 
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => handleFileUpload(e, 'category', index)}
+                    className="block w-full text-xs text-neutral-500 file:mr-2 file:py-1.5 file:px-2.5 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-neutral-800 file:text-white hover:file:bg-black cursor-pointer mb-1.5"
+                  />
+                  <input
+                    type="url"
+                    value={cat.image || ''}
+                    onChange={(e) => handleCategoryChange(index, 'image', e.target.value)}
+                    placeholder="Or Image Web URL (https://...)"
+                    className="w-full bg-white border border-neutral-300 px-3 py-1.5 rounded-xl text-xs font-mono font-medium outline-none focus:ring-2 focus:ring-black"
+                  />
+                </div>
               </div>
 
-              {/* File Upload Button */}
-              <div>
-                <label className="block text-[10px] font-bold uppercase text-neutral-500 mb-1">
-                  Upload Image from Device
-                </label>
-                <input 
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => handleFileUpload(e, 'category', index)}
-                  className="block w-full text-xs text-neutral-500 file:mr-2 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-black file:text-white hover:file:bg-neutral-800 cursor-pointer"
-                />
-              </div>
-
-              {/* Image URL Input */}
-              <div>
-                <label className="block text-[10px] font-bold uppercase text-neutral-500 mb-1">
-                  Or Image Web URL
-                </label>
-                <input
-                  type="url"
-                  value={cat.image || ''}
-                  onChange={(e) => handleCategoryChange(index, 'image', e.target.value)}
-                  placeholder="https://..."
-                  className="w-full bg-white border border-neutral-300 px-3 py-2 rounded-xl text-xs font-mono font-medium outline-none focus:ring-2 focus:ring-black"
-                />
+              {/* Category Section Banner (Homepage Category Section Banner) */}
+              <div className="space-y-2 border-t border-neutral-200 pt-3">
+                <div className="flex items-center justify-between">
+                  <label className="block text-[10px] font-black uppercase text-neutral-900 tracking-wider">
+                    Category Banner
+                  </label>
+                  <span className="text-[9px] font-bold text-neutral-600 uppercase bg-neutral-200/80 px-1.5 py-0.5 rounded">
+                    Homepage
+                  </span>
+                </div>
+                <p className="text-[10px] text-neutral-500 leading-tight">
+                  Banner displayed directly above this category's products on the homepage.
+                </p>
+                <div className="relative aspect-[21/9] rounded-xl overflow-hidden bg-neutral-200 border border-neutral-300">
+                  {cat.bannerImage ? (
+                    <img 
+                      src={cat.bannerImage} 
+                      alt={`${cat.title} Banner`}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-[10px] font-bold text-neutral-400 uppercase tracking-wider bg-neutral-100">
+                      No Banner Configured
+                    </div>
+                  )}
+                  {uploadingIndex?.type === 'categoryBanner' && uploadingIndex?.index === index && (
+                    <div className="absolute inset-0 bg-black/60 flex items-center justify-center text-white text-xs font-bold gap-1.5">
+                      <RefreshCw size={14} className="animate-spin" /> Uploading Banner...
+                    </div>
+                  )}
+                </div>
+                <div>
+                  <input 
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => handleFileUpload(e, 'categoryBanner', index)}
+                    className="block w-full text-xs text-neutral-500 file:mr-2 file:py-1.5 file:px-2.5 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-black file:text-white hover:file:bg-neutral-800 cursor-pointer mb-1.5"
+                  />
+                  <input
+                    type="url"
+                    value={cat.bannerImage || ''}
+                    onChange={(e) => handleCategoryChange(index, 'bannerImage', e.target.value)}
+                    placeholder="Or Banner Web URL (https://...)"
+                    className="w-full bg-white border border-neutral-300 px-3 py-1.5 rounded-xl text-xs font-mono font-medium outline-none focus:ring-2 focus:ring-black"
+                  />
+                </div>
               </div>
             </div>
           ))}

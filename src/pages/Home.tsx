@@ -18,7 +18,7 @@ import { Product } from '../types';
 import { ProductCard } from '../components/ProductCard';
 import { ProductSkeleton } from '../components/ProductSkeleton';
 import { DEFAULT_HERO_SLIDES, BannerSlide } from './admin/AdminSettings';
-import { useCategoryStore } from '../store/useCategoryStore';
+import { useCategoryStore, DEFAULT_CATEGORY_BANNERS, normalizeCategoryTitle } from '../store/useCategoryStore';
 import { useLanguageStore, translateCategory } from '../store/useLanguageStore';
 import SEO from '../components/SEO';
 import { usePublishedProducts } from '../hooks/usePublishedProducts';
@@ -34,11 +34,12 @@ const ACCESSORIES_SHOWCASE: Product[] = [];
 interface ProductSectionSliderProps {
   title: string;
   link: string;
+  bannerImage?: string;
   products: Product[];
   loading: boolean;
 }
 
-const ProductSectionSlider = React.memo(function ProductSectionSlider({ title, link, products, loading }: ProductSectionSliderProps) {
+const ProductSectionSlider = React.memo(function ProductSectionSlider({ title, link, bannerImage, products, loading }: ProductSectionSliderProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(true);
@@ -112,7 +113,23 @@ const ProductSectionSlider = React.memo(function ProductSectionSlider({ title, l
   }
 
   return (
-    <section className="space-y-1.5 sm:space-y-2.5">
+    <section className="space-y-2.5 sm:space-y-3.5">
+      {/* Category-Specific Banner (Fully Clickable Link, Responsive, Natural Aspect Ratio) */}
+      {bannerImage && (
+        <Link
+          to={link}
+          aria-label={`Browse ${title}`}
+          className="block w-full overflow-hidden rounded-2xl sm:rounded-3xl shadow-2xs hover:shadow-md transition-all duration-300 group cursor-pointer"
+        >
+          <img
+            src={bannerImage}
+            alt={`${title} Banner`}
+            loading="lazy"
+            className="w-full h-auto block object-cover rounded-2xl sm:rounded-3xl group-hover:scale-[1.01] transition-transform duration-500"
+          />
+        </Link>
+      )}
+
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <h2 className="text-sm sm:text-xl md:text-2xl font-bold font-serif text-neutral-900 tracking-tight">
@@ -285,21 +302,19 @@ export default function Home() {
     return () => clearInterval(timer);
   }, [heroSlides.length]);
 
-  // Filter products by category (strictly authentic uploaded products)
-  const menProducts = React.useMemo(() => {
-    return allProducts.filter(p => matchesCategoryGroup(p.category, 'men'));
-  }, [allProducts]);
-
-  const womenProducts = React.useMemo(() => {
-    return allProducts.filter(p => matchesCategoryGroup(p.category, 'women'));
-  }, [allProducts]);
-
-  const kidsProducts = React.useMemo(() => {
-    return allProducts.filter(p => matchesCategoryGroup(p.category, 'kids'));
-  }, [allProducts]);
-
-  const footwearProducts = React.useMemo(() => {
-    return allProducts.filter(p => matchesCategoryGroup(p.category, 'footwear'));
+  // Reusable category products matching helper for all managed categories
+  const getCategoryProducts = useCallback((catTitle: string) => {
+    const norm = catTitle.toLowerCase().trim();
+    return allProducts.filter(p => {
+      if (!p.category) return false;
+      const pCat = p.category.toLowerCase().trim();
+      if (pCat === norm) return true;
+      if (norm === 'men') return matchesCategoryGroup(p.category, 'men');
+      if (norm === 'women') return matchesCategoryGroup(p.category, 'women');
+      if (norm === 'kids') return matchesCategoryGroup(p.category, 'kids');
+      if (norm === 'footwear') return matchesCategoryGroup(p.category, 'footwear');
+      return pCat.includes(norm) || norm.includes(pCat);
+    });
   }, [allProducts]);
 
   // 4 Main Categories (Men, Women, Kids, Footwear)
@@ -395,12 +410,13 @@ export default function Home() {
         </section>
 
         {/* 2. 4 CATEGORY CARDS (Perfect 4-Grid Balanced Sizing without Blank Space) */}
-        <section className="space-y-2.5">
-          <div className="flex items-center justify-between px-0.5">
-            <h2 className="text-sm sm:text-lg font-bold text-neutral-900 tracking-tight">Category</h2>
-            <Link to="/shop" className="text-xs font-semibold text-neutral-500 hover:text-black transition-colors">
-              See all
-            </Link>
+        <section className="space-y-3">
+          <div className="flex items-center justify-center gap-3 sm:gap-4 px-1 py-1">
+            <div className="flex-1 h-px bg-neutral-200" />
+            <h2 className="text-xs sm:text-sm font-bold tracking-wider uppercase text-neutral-900 select-none text-center shrink-0">
+              TOP CATEGORIES
+            </h2>
+            <div className="flex-1 h-px bg-neutral-200" />
           </div>
 
           <div className="grid grid-cols-4 gap-2 sm:gap-4 w-full">
@@ -435,7 +451,7 @@ export default function Home() {
           </div>
         </section>
 
-        {/* 3. PRODUCT SHOWCASE SECTIONS (2-Card Responsive Grid Slider) */}
+        {/* 3. PRODUCT SHOWCASE SECTIONS (Category-Specific Banners & Products) */}
         {/* Trending Now Slider (Strictly authentic uploaded products) */}
         {(loading || allProducts.length > 0) && (
           <ProductSectionSlider
@@ -446,45 +462,24 @@ export default function Home() {
           />
         )}
 
-        {/* Men's Collection Slider */}
-        {(loading || menProducts.length > 0) && (
-          <ProductSectionSlider
-            title="Men's Collection"
-            link="/category/Men"
-            products={menProducts}
-            loading={loading}
-          />
-        )}
+        {/* Dynamic Category Banners and Products for all managed categories */}
+        {storeCategories.map((cat) => {
+          const catProducts = getCategoryProducts(cat.title);
+          if (!loading && catProducts.length === 0) return null;
 
-        {/* Women's Collection Slider */}
-        {(loading || womenProducts.length > 0) && (
-          <ProductSectionSlider
-            title="Women's Collection"
-            link="/category/Women"
-            products={womenProducts}
-            loading={loading}
-          />
-        )}
+          const banner = cat.bannerImage || DEFAULT_CATEGORY_BANNERS[normalizeCategoryTitle(cat.title)];
 
-        {/* Kids Collection Slider */}
-        {(loading || kidsProducts.length > 0) && (
-          <ProductSectionSlider
-            title="Kids Collection"
-            link="/category/Kids"
-            products={kidsProducts}
-            loading={loading}
-          />
-        )}
-
-        {/* Footwear Slider */}
-        {(loading || footwearProducts.length > 0) && (
-          <ProductSectionSlider
-            title="Footwear"
-            link="/category/Footwear"
-            products={footwearProducts}
-            loading={loading}
-          />
-        )}
+          return (
+            <ProductSectionSlider
+              key={cat.id || cat.title}
+              title={`${cat.title}'s Collection`}
+              link={cat.link || `/category/${encodeURIComponent(cat.title)}`}
+              bannerImage={banner}
+              products={catProducts}
+              loading={loading}
+            />
+          );
+        })}
 
       </main>
     </div>

@@ -7,33 +7,45 @@ export interface CategoryItem {
   title: string;
   link: string;
   image?: string;
+  bannerImage?: string;
   description?: string;
 }
+
+export const DEFAULT_CATEGORY_BANNERS: Record<string, string> = {
+  Men: 'https://images.unsplash.com/photo-1617137984095-74e4e5e3613f?q=80&w=1600&auto=format&fit=crop',
+  Women: 'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?q=80&w=1600&auto=format&fit=crop',
+  Kids: 'https://images.unsplash.com/photo-1622290291468-a28f7a7dc6a8?q=80&w=1600&auto=format&fit=crop',
+  Footwear: 'https://images.unsplash.com/photo-1556906781-9a412961c28c?q=80&w=1600&auto=format&fit=crop'
+};
 
 export const DEFAULT_CATEGORIES: CategoryItem[] = [
   {
     id: 'men',
     title: "Men",
     link: "/category/Men",
-    image: 'https://images.unsplash.com/photo-1507679799987-c73779587ccf?q=80&w=800&auto=format&fit=crop'
+    image: 'https://images.unsplash.com/photo-1507679799987-c73779587ccf?q=80&w=800&auto=format&fit=crop',
+    bannerImage: DEFAULT_CATEGORY_BANNERS.Men
   },
   {
     id: 'women',
     title: "Women",
     link: "/category/Women",
-    image: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=800&auto=format&fit=crop'
+    image: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=800&auto=format&fit=crop',
+    bannerImage: DEFAULT_CATEGORY_BANNERS.Women
   },
   {
     id: 'kids',
     title: 'Kids',
     link: '/category/Kids',
-    image: 'https://images.unsplash.com/photo-1519457431-44ccd64a579b?q=80&w=800&auto=format&fit=crop'
+    image: 'https://images.unsplash.com/photo-1519457431-44ccd64a579b?q=80&w=800&auto=format&fit=crop',
+    bannerImage: DEFAULT_CATEGORY_BANNERS.Kids
   },
   {
     id: 'footwear',
     title: 'Footwear',
     link: '/category/Footwear',
-    image: 'https://images.unsplash.com/photo-1549298916-b41d501d3772?q=80&w=800&auto=format&fit=crop'
+    image: 'https://images.unsplash.com/photo-1549298916-b41d501d3772?q=80&w=800&auto=format&fit=crop',
+    bannerImage: DEFAULT_CATEGORY_BANNERS.Footwear
   }
 ];
 
@@ -57,7 +69,14 @@ export function sortCategoriesByStandardOrder(list: CategoryItem[]): CategoryIte
   };
 
   return [...list]
-    .map(item => ({ ...item, title: normalizeCategoryTitle(item.title) }))
+    .map(item => {
+      const norm = normalizeCategoryTitle(item.title);
+      return {
+        ...item,
+        title: norm,
+        bannerImage: item.bannerImage || DEFAULT_CATEGORY_BANNERS[norm] || ''
+      };
+    })
     .sort((a, b) => getOrderIndex(a.title) - getOrderIndex(b.title));
 }
 
@@ -135,6 +154,7 @@ export const useCategoryStore = create<CategoryState>((set, get) => {
         title: newCat.title,
         link: newCat.link || `/category/${encodeURIComponent(newCat.title)}`,
         image: newCat.image || 'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?q=80&w=800&auto=format&fit=crop',
+        bannerImage: newCat.bannerImage || '',
         description: newCat.description || ''
       };
       const updated = [...current, catItem];
