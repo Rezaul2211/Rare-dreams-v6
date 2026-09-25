@@ -98,6 +98,8 @@ export default function ProductForm() {
   const [imageUrl, setImageUrl] = useState('');
   const [sizeInput, setSizeInput] = useState('');
   const [colorInput, setColorInput] = useState('');
+  const [colorStockInput, setColorStockInput] = useState<number>(5);
+  const [colorStocks, setColorStocks] = useState<Record<string, number>>({});
 
   // Custom specification inputs
   const [customSpecLabel, setCustomSpecLabel] = useState('');
@@ -161,12 +163,27 @@ export default function ProductForm() {
             createdAt: supaDoc.created_at || new Date().toISOString()
           } as unknown as Product;
           
+          let loadedColorStocks: Record<string, number> = {};
+          if (supaDoc.colorStocks && typeof supaDoc.colorStocks === 'object') {
+            loadedColorStocks = supaDoc.colorStocks;
+          } else if (supaDoc.color_stocks && typeof supaDoc.color_stocks === 'object') {
+            loadedColorStocks = supaDoc.color_stocks;
+          } else if (Array.isArray(supaDoc.specifications)) {
+            const meta = supaDoc.specifications.find((s: any) => s.label === '__color_stocks');
+            if (meta?.value) {
+              try {
+                loadedColorStocks = JSON.parse(meta.value);
+              } catch (e) {}
+            }
+          }
+          setColorStocks(loadedColorStocks);
+
           setFormData({
             ...pData,
             images: pData.images || (pData.image ? [pData.image] : []),
             sizeOptions: pData.sizeOptions || [],
             colorOptions: pData.colorOptions || [],
-            specifications: pData.specifications || []
+            specifications: (pData.specifications || []).filter((s: any) => s.label !== '__color_stocks')
           });
           if (pData.colorImageMap) {
             setColorImageMap(pData.colorImageMap);
@@ -474,6 +491,53 @@ export default function ProductForm() {
     }));
   };
 
+  const addColorWithStock = (colorName: string, stockQty?: number) => {
+    const name = colorName.trim();
+    if (!name) return;
+    const qty = typeof stockQty === 'number' ? Math.max(0, stockQty) : Math.max(0, Number(colorStockInput) || 5);
+
+    setFormData(prev => {
+      const existing = prev.colorOptions || [];
+      const newColors = existing.includes(name) ? existing : [...existing, name];
+      return { ...prev, colorOptions: newColors };
+    });
+
+    setColorStocks(prev => {
+      const updated = { ...prev, [name]: qty };
+      const totalColorStock = Object.values(updated).reduce((a: number, b: number) => a + Number(b || 0), 0);
+      setFormData(prevForm => ({ ...prevForm, stockQuantity: totalColorStock }));
+      return updated;
+    });
+
+    setColorInput('');
+  };
+
+  const updateColorStock = (colorName: string, newQty: number) => {
+    const qty = Math.max(0, Number(newQty) || 0);
+    setColorStocks(prev => {
+      const updated = { ...prev, [colorName]: qty };
+      const totalColorStock = Object.values(updated).reduce((a: number, b: number) => a + Number(b || 0), 0);
+      setFormData(prevForm => ({ ...prevForm, stockQuantity: totalColorStock }));
+      return updated;
+    });
+  };
+
+  const removeColorItem = (colorName: string) => {
+    setFormData(prev => ({
+      ...prev,
+      colorOptions: (prev.colorOptions || []).filter(c => c !== colorName)
+    }));
+    setColorStocks(prev => {
+      const updated = { ...prev };
+      delete updated[colorName];
+      const totalColorStock = Object.values(updated).reduce((a: number, b: number) => a + Number(b || 0), 0);
+      if (Object.keys(updated).length > 0) {
+        setFormData(prevForm => ({ ...prevForm, stockQuantity: totalColorStock }));
+      }
+      return updated;
+    });
+  };
+
   // Custom Specs Handler
   const addCustomSpecification = () => {
     if (customSpecLabel.trim() && customSpecValue.trim()) {
@@ -580,6 +644,7 @@ export default function ProductForm() {
         id: targetId,
         code: productCode,
         sku: productCode,
+        colorStocks: colorStocks,
         createdAt: payload.createdAt ? new Date(payload.createdAt) : new Date()
       };
 
@@ -614,7 +679,16 @@ export default function ProductForm() {
         daily_drop: Boolean(payload.dailyDrop),
         video_url: payload.videoUrl || '',
         status: payload.status || 'published',
-        specifications: payload.specifications || [],
+        specifications: (() => {
+          const base = Array.isArray(payload.specifications) ? payload.specifications.filter((s: any) => s.label !== '__color_stocks') : [];
+          if (colorStocks && Object.keys(colorStocks).length > 0) {
+            base.push({
+              label: '__color_stocks',
+              value: JSON.stringify(colorStocks)
+            });
+          }
+          return base;
+        })(),
         created_at: payload.createdAt ? new Date(payload.createdAt).toISOString() : new Date().toISOString(),
         updated_at: new Date().toISOString()
       };
@@ -1268,19 +1342,44 @@ export default function ProductForm() {
 
               {/* Colors */}
               <div className="w-full min-w-0">
-                <label className="block text-xs sm:text-sm font-medium text-neutral-700 mb-1">উপলব্ধ কালারসমূহ (Colors)</label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs sm:text-sm font-medium text-neutral-700">উপলব্ধ কালার ও স্টক (Colors & Stock)</label>
+                  {(formData.colorOptions || []).length > 0 && (
+                    <span className="text-[11px] font-bold text-neutral-600 bg-neutral-100 px-2 py-0.5 rounded-md border border-neutral-200">
+                      মোট কালার স্টক: {Object.values(colorStocks).reduce((a: number, b: number) => a + Number(b || 0), 0)} টি
+                    </span>
+                  )}
+                </div>
                 <div className="flex items-center space-x-2 mb-2 w-full">
                   <input
                     type="text"
-                    placeholder="যেমন: Navy Blue, Black, White"
+                    placeholder="কালারের নাম (যেমন: Red, Navy Blue)"
                     value={colorInput}
                     onChange={(e) => setColorInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        addColorWithStock(colorInput, colorStockInput);
+                      }
+                    }}
                     className="flex-1 min-w-0 border border-neutral-300 rounded-xl px-3 py-2 text-xs sm:text-sm outline-none focus:border-black"
                   />
+                  <div className="flex items-center gap-1 shrink-0 bg-neutral-50 border border-neutral-300 rounded-xl px-2.5 py-1.5">
+                    <span className="text-[11px] font-bold text-neutral-600">স্টক:</span>
+                    <input
+                      type="number"
+                      min="0"
+                      value={colorStockInput}
+                      onChange={(e) => setColorStockInput(Math.max(0, parseInt(e.target.value) || 0))}
+                      className="w-12 text-center font-bold text-xs sm:text-sm outline-none bg-transparent"
+                      placeholder="5"
+                    />
+                    <span className="text-[11px] text-neutral-500">টি</span>
+                  </div>
                   <button 
                     type="button" 
-                    onClick={() => addArrayItem('colorOptions', colorInput, setColorInput)} 
-                    className="bg-neutral-900 text-white px-4 py-2 rounded-xl text-xs font-bold shrink-0 hover:bg-black cursor-pointer"
+                    onClick={() => addColorWithStock(colorInput, colorStockInput)} 
+                    className="bg-neutral-900 text-white px-4 py-2 rounded-xl text-xs font-bold shrink-0 hover:bg-black cursor-pointer transition-colors"
                   >
                     Add
                   </button>
@@ -1288,15 +1387,11 @@ export default function ProductForm() {
 
                 {/* Preset quick color buttons */}
                 <div className="flex flex-wrap gap-1 mb-2">
-                  {['Navy Blue', 'Maroon', 'Black', 'White', 'Olive', 'Royal Blue'].map((color) => (
+                  {['Red', 'Blue', 'Navy Blue', 'Maroon', 'Black', 'White', 'Olive', 'Royal Blue'].map((color) => (
                     <button
                       key={color}
                       type="button"
-                      onClick={() => {
-                        if (!formData.colorOptions?.includes(color)) {
-                          setFormData(p => ({ ...p, colorOptions: [...(p.colorOptions || []), color] }));
-                        }
-                      }}
+                      onClick={() => addColorWithStock(color, colorStockInput || 5)}
                       className="text-[10px] font-semibold bg-neutral-100 hover:bg-neutral-200 text-neutral-700 px-2 py-0.5 rounded border border-neutral-200 cursor-pointer"
                     >
                       +{color}
@@ -1304,15 +1399,51 @@ export default function ProductForm() {
                   ))}
                 </div>
 
-                <div className="flex flex-wrap gap-1.5">
-                  {(formData.colorOptions || []).map((color, idx) => (
-                    <span key={idx} className="inline-flex items-center bg-neutral-100 text-neutral-900 px-2.5 py-1 rounded-lg text-xs font-semibold border border-neutral-200">
-                      {color}
-                      <button type="button" onClick={() => removeArrayItem('colorOptions', idx)} className="ml-1.5 text-neutral-400 hover:text-red-500 cursor-pointer">
-                        <X size={12} />
-                      </button>
-                    </span>
-                  ))}
+                {/* Added Colors with Individual Stock Controls */}
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {(formData.colorOptions || []).map((color) => {
+                    const currentStock = colorStocks[color] !== undefined ? colorStocks[color] : 5;
+                    const isOutOfStock = currentStock <= 0;
+                    return (
+                      <div 
+                        key={color} 
+                        className={`inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
+                          isOutOfStock 
+                            ? 'bg-red-50 text-red-700 border-red-200' 
+                            : 'bg-white text-neutral-900 border-neutral-300 shadow-2xs'
+                        }`}
+                      >
+                        <span className="font-bold">{color}</span>
+                        <span className="text-neutral-300">|</span>
+                        <div className="flex items-center gap-1">
+                          <span className="text-[10px] text-neutral-500 font-medium">স্টক:</span>
+                          <input
+                            type="number"
+                            min="0"
+                            value={currentStock}
+                            onChange={(e) => updateColorStock(color, parseInt(e.target.value) || 0)}
+                            className={`w-12 h-6 text-center font-bold text-xs rounded border outline-none ${
+                              isOutOfStock ? 'border-red-300 bg-white text-red-600' : 'border-neutral-200 bg-neutral-50 text-neutral-900'
+                            }`}
+                          />
+                          <span className="text-[10px] text-neutral-500">টি</span>
+                        </div>
+                        {isOutOfStock && (
+                          <span className="text-[9px] font-black bg-red-600 text-white px-1.5 py-0.5 rounded">
+                            স্টক শেষ
+                          </span>
+                        )}
+                        <button 
+                          type="button" 
+                          onClick={() => removeColorItem(color)} 
+                          className="ml-1 text-neutral-400 hover:text-red-500 cursor-pointer p-0.5 transition-colors"
+                          title="সরান"
+                        >
+                          <X size={13} />
+                        </button>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             </div>

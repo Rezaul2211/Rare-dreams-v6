@@ -41,6 +41,21 @@ const LOCAL_STORAGE_KEY = 'rare_dreams_real_products_v5';
 const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes fresh cache TTL
 const FETCH_TIMEOUT_MS = 6000; // 6 seconds maximum network wait time
 
+function extractColorStocks(p: any): Record<string, number> {
+  if (p.colorStocks && typeof p.colorStocks === 'object') return p.colorStocks;
+  if (p.color_stocks && typeof p.color_stocks === 'object') return p.color_stocks;
+  if (Array.isArray(p.specifications)) {
+    const meta = p.specifications.find((s: any) => s.label === '__color_stocks');
+    if (meta?.value) {
+      try {
+        const parsed = JSON.parse(meta.value);
+        if (parsed && typeof parsed === 'object') return parsed;
+      } catch (e) {}
+    }
+  }
+  return {};
+}
+
 // Shared in-memory state & subscriber bus initialized with authentic bundled products
 let inMemoryProducts: Product[] | null = BUNDLED_PUBLISHED_PRODUCTS.length > 0 ? [...BUNDLED_PUBLISHED_PRODUCTS] : null;
 let lastFetchTimestamp = 0;
@@ -183,7 +198,9 @@ export async function fetchSingleProduct(idOrCode: string): Promise<Product | nu
         colors: Array.isArray(supaDoc.colors) ? supaDoc.colors : [],
         sizeOptions: Array.isArray(supaDoc.size_options) ? supaDoc.size_options : [],
         colorOptions: Array.isArray(supaDoc.color_options) ? supaDoc.color_options : [],
+        colorStocks: extractColorStocks(supaDoc),
         colorImageMap: supaDoc.color_image_map || {},
+        specifications: Array.isArray(supaDoc.specifications) ? supaDoc.specifications : [],
         stockQuantity: Number(supaDoc.stock_quantity) || 10,
         inStock: supaDoc.in_stock !== false,
         rating: Number(supaDoc.rating) || 5,
@@ -260,7 +277,9 @@ async function executeFetch(): Promise<Product[]> {
           colors: Array.isArray(p.colors) ? p.colors : [],
           sizeOptions: Array.isArray(p.size_options) ? p.size_options : [],
           colorOptions: Array.isArray(p.color_options) ? p.color_options : [],
+          colorStocks: extractColorStocks(p),
           colorImageMap: p.color_image_map || {},
+          specifications: Array.isArray(p.specifications) ? p.specifications : [],
           sku: p.sku || '',
           stockQuantity: Number(p.stock_quantity) || 10,
           inStock: p.in_stock !== false,
@@ -321,6 +340,63 @@ export function removeProductLocally(id: string) {
     inMemoryProducts = inMemoryProducts.filter(p => p.id !== id);
     saveToLocalStorage(inMemoryProducts);
     notifyListeners(inMemoryProducts);
+  }
+}
+
+// Public helper to automatically decrement product and color stock when an order is placed
+export async function deductProductStock(productId: string, selectedColor?: string, quantity: number = 1) {
+  if (!productId) return;
+  const qty = Math.max(1, Number(quantity) || 1);
+
+  let targetProduct: Product | undefined;
+  if (inMemoryProducts) {
+    targetProduct = inMemoryProducts.find(p => p.id === productId || p.code === productId);
+  }
+  if (!targetProduct) {
+    const local = loadFromLocalStorage();
+    targetProduct = local?.find(p => p.id === productId || p.code === productId);
+  }
+
+  if (targetProduct) {
+    const updatedStocks = { ...(targetProduct.colorStocks || {}) };
+    const currentTotal = Number(targetProduct.stockQuantity) || 0;
+    const newTotalStock = Math.max(0, currentTotal - qty);
+
+    if (selectedColor && updatedStocks[selectedColor] !== undefined) {
+      updatedStocks[selectedColor] = Math.max(0, Number(updatedStocks[selectedColor]) - qty);
+    }
+
+    const updatedProduct: Product = {
+      ...targetProduct,
+      stockQuantity: newTotalStock,
+      inStock: newTotalStock > 0,
+      colorStocks: updatedStocks,
+    };
+
+    // Update locally in memory and storage immediately
+    syncProductLocally(updatedProduct);
+
+    // Sync to Supabase in background
+    try {
+      const cleanSpecs = Array.isArray(targetProduct.specifications)
+        ? targetProduct.specifications.filter((s: any) => s.label !== '__color_stocks')
+        : [];
+      if (Object.keys(updatedStocks).length > 0) {
+        cleanSpecs.push({
+          label: '__color_stocks',
+          value: JSON.stringify(updatedStocks)
+        });
+      }
+
+      await supabase.from('products').update({
+        stock_quantity: newTotalStock,
+        in_stock: newTotalStock > 0,
+        specifications: cleanSpecs,
+        updated_at: new Date().toISOString()
+      }).eq('id', targetProduct.id);
+    } catch (e) {
+      console.warn('[usePublishedProducts] Background stock sync note:', e);
+    }
   }
 }
 

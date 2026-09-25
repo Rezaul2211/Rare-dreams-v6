@@ -50,6 +50,21 @@ export async function setSupabaseSetting(key: string, data: any): Promise<boolea
 // PRODUCTS
 // ----------------------------------------------------------------------------
 
+function extractColorStocks(p: any): Record<string, number> {
+  if (p.colorStocks && typeof p.colorStocks === 'object') return p.colorStocks;
+  if (p.color_stocks && typeof p.color_stocks === 'object') return p.color_stocks;
+  if (Array.isArray(p.specifications)) {
+    const meta = p.specifications.find((s: any) => s.label === '__color_stocks');
+    if (meta?.value) {
+      try {
+        const parsed = JSON.parse(meta.value);
+        if (parsed && typeof parsed === 'object') return parsed;
+      } catch (e) {}
+    }
+  }
+  return {};
+}
+
 export async function getSupabaseProducts(): Promise<any[]> {
   try {
     const { data, error } = await supabase
@@ -78,6 +93,7 @@ export async function getSupabaseProducts(): Promise<any[]> {
       colors: Array.isArray(p.colors) ? p.colors : [],
       sizeOptions: Array.isArray(p.size_options) ? p.size_options : [],
       colorOptions: Array.isArray(p.color_options) ? p.color_options : [],
+      colorStocks: extractColorStocks(p),
       colorImageMap: p.color_image_map || {},
       sku: p.sku || '',
       stockQuantity: Number(p.stock_quantity) || 10,
@@ -138,6 +154,7 @@ export async function getSupabaseProductById(idOrCode: string): Promise<any | nu
       colors: Array.isArray(data.colors) ? data.colors : [],
       sizeOptions: Array.isArray(data.size_options) ? data.size_options : [],
       colorOptions: Array.isArray(data.color_options) ? data.color_options : [],
+      colorStocks: extractColorStocks(data),
       colorImageMap: data.color_image_map || {},
       sku: data.sku || '',
       stockQuantity: Number(data.stock_quantity) || 10,
@@ -192,6 +209,16 @@ export async function saveSupabaseProduct(p: any): Promise<boolean> {
       daily_drop: Boolean(p.dailyDrop),
       video_url: p.videoUrl || '',
       status: p.status || 'published',
+      specifications: (() => {
+        const baseSpecs = Array.isArray(p.specifications) ? p.specifications.filter((s: any) => s.label !== '__color_stocks') : [];
+        if (p.colorStocks && Object.keys(p.colorStocks).length > 0) {
+          baseSpecs.push({
+            label: '__color_stocks',
+            value: JSON.stringify(p.colorStocks)
+          });
+        }
+        return baseSpecs;
+      })(),
       created_at: p.createdAt ? new Date(p.createdAt).toISOString() : new Date().toISOString(),
       updated_at: new Date().toISOString()
     });

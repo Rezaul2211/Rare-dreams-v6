@@ -32,6 +32,7 @@ export interface Product {
   colors?: string[];
   sizeOptions?: string[];
   colorOptions?: string[];
+  colorStocks?: Record<string, number>; // Stock per color (e.g. { "Red": 5, "Blue": 3 })
   colorImageMap?: Record<string, string>; // Maps color name to exact image URL (e.g. { 'Black': 'https://...', 'Blue': 'https://...' })
   brand?: string;
   material?: string; // Fabric / ফ্যাব্রিক

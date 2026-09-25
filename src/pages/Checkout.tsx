@@ -9,6 +9,7 @@ import { useAddressStore } from '../store/useAddressStore';
 import { AddressItem } from '../types';
 import { trackInitiateCheckout, trackPurchase } from '../lib/pixel';
 import { requestLocationAddress } from '../lib/geolocation';
+import { deductProductStock } from '../hooks/usePublishedProducts';
 
 import { SearchableLocationPicker } from '../components/SearchableLocationPicker';
 import { broadcastNewOrderAlert } from '../lib/supabasePushService';
@@ -343,6 +344,15 @@ export default function Checkout() {
       };
 
       setIsOrderPlaced(true);
+
+      // Automatically deduct stock for each purchased product & color variant
+      for (const item of sanitizedProducts) {
+        if (item.id) {
+          deductProductStock(item.id, item.selectedColor, item.quantity).catch(stockErr => {
+            console.warn('[Checkout] Stock deduction note:', stockErr);
+          });
+        }
+      }
 
       // 1. Primary Zero-Quota Save: Write directly to Server Permanent Disk Engine
       let serverSaveSuccess = false;

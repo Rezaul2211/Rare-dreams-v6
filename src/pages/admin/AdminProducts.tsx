@@ -173,6 +173,17 @@ export default function AdminProducts() {
           colors: Array.isArray(p.colors) ? p.colors : [],
           sizeOptions: Array.isArray(p.size_options) ? p.size_options : [],
           colorOptions: Array.isArray(p.color_options) ? p.color_options : [],
+          colorStocks: (() => {
+            if (p.colorStocks && typeof p.colorStocks === 'object') return p.colorStocks;
+            if (p.color_stocks && typeof p.color_stocks === 'object') return p.color_stocks;
+            if (Array.isArray(p.specifications)) {
+              const meta = p.specifications.find((s: any) => s.label === '__color_stocks');
+              if (meta?.value) {
+                try { return JSON.parse(meta.value); } catch (e) {}
+              }
+            }
+            return {};
+          })(),
           colorImageMap: p.color_image_map || {},
           sku: p.sku || '',
           stockQuantity: Number(p.stock_quantity) || 10,

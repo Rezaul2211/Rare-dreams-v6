@@ -134,7 +134,15 @@ export default function ProductDetail() {
             ? srvProd.colorOptions 
             : ((srvProd as any).colors && Array.isArray((srvProd as any).colors) && (srvProd as any).colors.length > 0 ? (srvProd as any).colors : []);
           if (availColors.length > 0) {
-            setSelectedColor(prev => prev || availColors[0]);
+            setSelectedColor(prev => {
+              if (prev && availColors.includes(prev)) return prev;
+              const stocks = srvProd.colorStocks;
+              if (stocks) {
+                const firstInStock = availColors.find(c => (stocks[c] !== undefined ? stocks[c] > 0 : true));
+                if (firstInStock) return firstInStock;
+              }
+              return availColors[0];
+            });
           }
 
           trackViewContent({
@@ -229,7 +237,7 @@ export default function ProductDetail() {
     }
     if (product.specifications && Array.isArray(product.specifications)) {
       product.specifications.forEach(spec => {
-        if (spec.label?.trim() && spec.value?.trim()) {
+        if (spec.label && !spec.label.startsWith('__') && spec.label.trim() && spec.value?.trim()) {
           list.push({ label: spec.label.trim(), value: spec.value.trim() });
         }
       });
@@ -237,6 +245,35 @@ export default function ProductDetail() {
 
     return list;
   }, [product]);
+
+  const getColorStock = useCallback((colorName: string): number | null => {
+    if (!product || !colorName) return null;
+    if (product.colorStocks && typeof product.colorStocks[colorName] === 'number') {
+      return product.colorStocks[colorName];
+    }
+    if (Array.isArray(product.specifications)) {
+      const meta = product.specifications.find(s => s.label === '__color_stocks');
+      if (meta?.value) {
+        try {
+          const parsed = JSON.parse(meta.value);
+          if (parsed && typeof parsed[colorName] === 'number') return parsed[colorName];
+        } catch (e) {}
+      }
+    }
+    return null;
+  }, [product]);
+
+  const isColorOutOfStock = useCallback((colorName: string): boolean => {
+    if (!colorName) return false;
+    const stock = getColorStock(colorName);
+    if (stock !== null) {
+      return stock <= 0;
+    }
+    if (product?.inStock === false || (product?.stockQuantity !== undefined && product.stockQuantity <= 0)) {
+      return true;
+    }
+    return false;
+  }, [getColorStock, product]);
 
   const handleColorChange = useCallback((colorName: string, index: number) => {
     setSelectedColor(colorName);
@@ -308,6 +345,10 @@ export default function ProductDetail() {
 
   const handleAddToCart = useCallback((e?: React.MouseEvent<HTMLElement>) => {
     if (!product) return;
+    if (selectedColor && isColorOutOfStock(selectedColor)) {
+      alert(`"${selectedColor}" কালারটি বর্তমানে স্টক আউট (Stock Out)। অনুগ্রহ করে অন্য কালার বেছে নিন।`);
+      return;
+    }
     try {
       trackAddToCart({
         content_name: product.name,
@@ -352,6 +393,10 @@ export default function ProductDetail() {
 
   const handleBuyNow = useCallback(() => {
     if (!product) return;
+    if (selectedColor && isColorOutOfStock(selectedColor)) {
+      alert(`"${selectedColor}" কালারটি বর্তমানে স্টক আউট (Stock Out)। অনুগ্রহ করে অন্য কালার বেছে নিন।`);
+      return;
+    }
     try {
       trackAddToCart({
         content_name: product.name,
@@ -578,35 +623,56 @@ ${selectedColor ? `🎨 রং: ${selectedColor}\n` : ''}${selectedSize ? `📏 
           {/* COLOR SELECTION - PURE CIRCULAR SWATCHES ONLY (NO TEXT BADGES) */}
           {colors.length > 0 && (
             <div className="space-y-1.5 pt-1">
-              <div className="text-xs sm:text-sm font-bold text-neutral-900 flex items-center gap-1.5">
+              <div className="text-xs sm:text-sm font-bold text-neutral-900 flex items-center gap-1.5 flex-wrap">
                 <span>রং:</span>
-                <span className="text-[#5B46E8] font-bold">{selectedColor}</span>
+                <span className={clsx("font-bold", isColorOutOfStock(selectedColor) ? "text-neutral-500 line-through" : "text-[#5B46E8]")}>
+                  {selectedColor}
+                </span>
+                {isColorOutOfStock(selectedColor) ? (
+                  <span className="text-[11px] font-bold text-red-600 bg-red-50 border border-red-200 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
+                    স্টক শেষ (Stock Out)
+                  </span>
+                ) : (
+                  getColorStock(selectedColor) !== null && getColorStock(selectedColor)! <= 5 && (
+                    <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                      স্টকে আছে: {getColorStock(selectedColor)}টি
+                    </span>
+                  )
+                )}
               </div>
               <div className="flex flex-wrap items-center gap-2.5">
                 {colors.map((c, idx) => {
                   const isSelected = selectedColor === c;
                   const swatch = getColorSwatch(c);
+                  const isOut = isColorOutOfStock(c);
                   return (
                     <button
                       key={c}
                       type="button"
-                      title={c}
-                      aria-label={c}
+                      title={isOut ? `${c} (স্টক শেষ)` : c}
+                      aria-label={isOut ? `${c} (স্টক শেষ)` : c}
                       onClick={() => handleColorChange(c, idx)}
                       className={clsx(
                         "w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center transition-all cursor-pointer relative",
                         isSelected
                           ? "ring-2 ring-offset-2 ring-[#5B46E8] scale-110 shadow-xs"
-                          : "hover:scale-105 opacity-90 hover:opacity-100 border border-black/10 shadow-2xs"
+                          : "hover:scale-105 opacity-90 hover:opacity-100 border border-black/10 shadow-2xs",
+                        isOut && "opacity-65"
                       )}
                       style={{ backgroundColor: swatch.hex }}
                     >
-                      {isSelected && (
+                      {isSelected && !isOut && (
                         <Check
                           size={15}
                           strokeWidth={3}
                           className={swatch.isLight ? "text-neutral-900" : "text-white"}
                         />
+                      )}
+                      {isOut && (
+                        <div className="absolute inset-0 flex items-center justify-center overflow-hidden rounded-full pointer-events-none">
+                          <div className="w-[140%] h-[2px] bg-red-600/90 rotate-45 rounded-full shadow-2xs" />
+                        </div>
                       )}
                     </button>
                   );
@@ -691,7 +757,13 @@ ${selectedColor ? `🎨 রং: ${selectedColor}\n` : ''}${selectedSize ? `📏 
               <button
                 type="button"
                 onClick={handleAddToCart}
-                className="h-11 rounded-xl bg-[#6B46C1] hover:bg-[#5B3CC4] active:scale-[0.98] text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer whitespace-nowrap px-2"
+                disabled={Boolean(selectedColor && isColorOutOfStock(selectedColor))}
+                className={clsx(
+                  "h-11 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm transition-all whitespace-nowrap px-2",
+                  selectedColor && isColorOutOfStock(selectedColor)
+                    ? "bg-neutral-200 text-neutral-400 cursor-not-allowed"
+                    : "bg-[#6B46C1] hover:bg-[#5B3CC4] active:scale-[0.98] text-white cursor-pointer"
+                )}
               >
                 <ShoppingBag size={15} strokeWidth={2.4} className="shrink-0" />
                 <span className="truncate">কার্টে যোগ করুন</span>
@@ -701,11 +773,21 @@ ${selectedColor ? `🎨 রং: ${selectedColor}\n` : ''}${selectedSize ? `📏 
               <button
                 type="button"
                 onClick={handleBuyNow}
-                className="relative overflow-hidden h-11 rounded-xl bg-gradient-to-r from-[#FF0844] via-[#FF3B30] to-[#FF6A00] hover:brightness-105 active:scale-[0.98] text-white font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 animate-[buy-now-glow_1.8s_infinite_ease-in-out] transition-all cursor-pointer whitespace-nowrap px-3"
+                disabled={Boolean(selectedColor && isColorOutOfStock(selectedColor))}
+                className={clsx(
+                  "relative overflow-hidden h-11 rounded-xl text-white font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-all whitespace-nowrap px-3",
+                  selectedColor && isColorOutOfStock(selectedColor)
+                    ? "bg-neutral-400 cursor-not-allowed"
+                    : "bg-gradient-to-r from-[#FF0844] via-[#FF3B30] to-[#FF6A00] hover:brightness-105 active:scale-[0.98] animate-[buy-now-glow_1.8s_infinite_ease-in-out] cursor-pointer"
+                )}
               >
-                <span className="absolute inset-0 -translate-x-full animate-[shimmer-sweep_2.2s_infinite_ease-in-out] bg-gradient-to-r from-transparent via-white/40 to-transparent pointer-events-none" />
-                <Flame size={16} className="text-yellow-300 fill-yellow-400 shrink-0 animate-bounce" />
-                <span className="truncate font-black tracking-wide relative z-10">এখনই কিনুন</span>
+                {!(selectedColor && isColorOutOfStock(selectedColor)) && (
+                  <span className="absolute inset-0 -translate-x-full animate-[shimmer-sweep_2.2s_infinite_ease-in-out] bg-gradient-to-r from-transparent via-white/40 to-transparent pointer-events-none" />
+                )}
+                <Flame size={16} className={selectedColor && isColorOutOfStock(selectedColor) ? "text-neutral-200" : "text-yellow-300 fill-yellow-400 shrink-0 animate-bounce"} />
+                <span className="truncate font-black tracking-wide relative z-10">
+                  {selectedColor && isColorOutOfStock(selectedColor) ? "এই কালার স্টক শেষ" : "এখনই কিনুন"}
+                </span>
               </button>
             </div>
           </div>
@@ -1029,35 +1111,56 @@ ${selectedColor ? `🎨 রং: ${selectedColor}\n` : ''}${selectedSize ? `📏 
             {/* Colour Variant Selection */}
             {colors.length > 0 && (
               <div className="space-y-2">
-                <div className="text-sm font-bold text-neutral-900 flex items-center gap-1.5">
+                <div className="text-sm font-bold text-neutral-900 flex items-center gap-1.5 flex-wrap">
                   <span>Colour / রং:</span>
-                  <span className="text-[#5B46E8] font-bold">{selectedColor}</span>
+                  <span className={clsx("font-bold", isColorOutOfStock(selectedColor) ? "text-neutral-500 line-through" : "text-[#5B46E8]")}>
+                    {selectedColor}
+                  </span>
+                  {isColorOutOfStock(selectedColor) ? (
+                    <span className="text-[11px] font-bold text-red-600 bg-red-50 border border-red-200 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
+                      <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
+                      স্টক শেষ (Stock Out)
+                    </span>
+                  ) : (
+                    getColorStock(selectedColor) !== null && getColorStock(selectedColor)! <= 5 && (
+                      <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                        স্টকে আছে: {getColorStock(selectedColor)}টি
+                      </span>
+                    )
+                  )}
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
                   {colors.map((c, idx) => {
                     const isSelected = selectedColor === c;
                     const swatch = getColorSwatch(c);
+                    const isOut = isColorOutOfStock(c);
                     return (
                       <button
                         key={c}
                         type="button"
-                        title={c}
-                        aria-label={c}
+                        title={isOut ? `${c} (স্টক শেষ)` : c}
+                        aria-label={isOut ? `${c} (স্টক শেষ)` : c}
                         onClick={() => handleColorChange(c, idx)}
                         className={clsx(
                           "w-9 h-9 rounded-full flex items-center justify-center transition-all cursor-pointer relative",
                           isSelected
                             ? "ring-2 ring-offset-2 ring-[#5B46E8] scale-110 shadow-xs"
-                            : "hover:scale-105 opacity-90 hover:opacity-100 border border-black/10 shadow-2xs"
+                            : "hover:scale-105 opacity-90 hover:opacity-100 border border-black/10 shadow-2xs",
+                          isOut && "opacity-65"
                         )}
                         style={{ backgroundColor: swatch.hex }}
                       >
-                        {isSelected && (
+                        {isSelected && !isOut && (
                           <Check
                             size={16}
                             strokeWidth={3}
                             className={swatch.isLight ? "text-neutral-900" : "text-white"}
                           />
+                        )}
+                        {isOut && (
+                          <div className="absolute inset-0 flex items-center justify-center overflow-hidden rounded-full pointer-events-none">
+                            <div className="w-[140%] h-[2px] bg-red-600/90 rotate-45 rounded-full shadow-2xs" />
+                          </div>
                         )}
                       </button>
                     );
@@ -1132,7 +1235,13 @@ ${selectedColor ? `🎨 রং: ${selectedColor}\n` : ''}${selectedSize ? `📏 
               <button
                 type="button"
                 onClick={handleAddToCart}
-                className="h-12 rounded-xl bg-[#6B46C1] hover:bg-[#5B3CC4] active:scale-[0.98] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer"
+                disabled={Boolean(selectedColor && isColorOutOfStock(selectedColor))}
+                className={clsx(
+                  "h-12 rounded-xl font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition-all",
+                  selectedColor && isColorOutOfStock(selectedColor)
+                    ? "bg-neutral-200 text-neutral-400 cursor-not-allowed"
+                    : "bg-[#6B46C1] hover:bg-[#5B3CC4] active:scale-[0.98] text-white cursor-pointer"
+                )}
               >
                 <ShoppingBag size={18} strokeWidth={2.4} />
                 <span>কার্টে যোগ করুন</span>
@@ -1141,10 +1250,18 @@ ${selectedColor ? `🎨 রং: ${selectedColor}\n` : ''}${selectedSize ? `📏 
               <button
                 type="button"
                 onClick={handleBuyNow}
-                className="relative overflow-hidden h-12 rounded-xl bg-gradient-to-r from-[#FF0844] via-[#FF3B30] to-[#FF6A00] hover:brightness-105 active:scale-[0.98] text-white font-black text-sm flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer"
+                disabled={Boolean(selectedColor && isColorOutOfStock(selectedColor))}
+                className={clsx(
+                  "relative overflow-hidden h-12 rounded-xl text-white font-black text-sm flex items-center justify-center gap-2 shadow-md transition-all",
+                  selectedColor && isColorOutOfStock(selectedColor)
+                    ? "bg-neutral-400 cursor-not-allowed"
+                    : "bg-gradient-to-r from-[#FF0844] via-[#FF3B30] to-[#FF6A00] hover:brightness-105 active:scale-[0.98] cursor-pointer"
+                )}
               >
-                <Flame size={18} className="text-yellow-300 fill-yellow-400 animate-bounce" />
-                <span className="font-black tracking-wide">এখনই কিনুন</span>
+                <Flame size={18} className={selectedColor && isColorOutOfStock(selectedColor) ? "text-neutral-200" : "text-yellow-300 fill-yellow-400 animate-bounce"} />
+                <span className="font-black tracking-wide">
+                  {selectedColor && isColorOutOfStock(selectedColor) ? "এই কালার স্টক শেষ" : "এখনই কিনুন"}
+                </span>
               </button>
             </div>
 
@@ -1518,7 +1635,13 @@ ${selectedColor ? `🎨 রং: ${selectedColor}\n` : ''}${selectedSize ? `📏 
             <button
               type="button"
               onClick={(e) => handleAddToCart(e)}
-              className="flex-1 h-11 rounded-xl bg-[#6B46C1] hover:bg-[#5B3CC4] active:scale-[0.98] text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer whitespace-nowrap px-2"
+              disabled={Boolean(selectedColor && isColorOutOfStock(selectedColor))}
+              className={clsx(
+                "flex-1 h-11 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm transition-all whitespace-nowrap px-2",
+                selectedColor && isColorOutOfStock(selectedColor)
+                  ? "bg-neutral-200 text-neutral-400 cursor-not-allowed"
+                  : "bg-[#6B46C1] hover:bg-[#5B3CC4] active:scale-[0.98] text-white cursor-pointer"
+              )}
             >
               <ShoppingBag size={16} strokeWidth={2.4} className="shrink-0" />
               <span className="truncate">কার্টে যোগ করুন</span>
@@ -1528,11 +1651,21 @@ ${selectedColor ? `🎨 রং: ${selectedColor}\n` : ''}${selectedSize ? `📏 
             <button
               type="button"
               onClick={handleBuyNow}
-              className="relative overflow-hidden flex-1 h-11 rounded-xl bg-gradient-to-r from-[#FF0844] via-[#FF3B30] to-[#FF6A00] hover:brightness-105 active:scale-[0.98] text-white font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 animate-[buy-now-glow_1.8s_infinite_ease-in-out] transition-all cursor-pointer whitespace-nowrap px-2"
+              disabled={Boolean(selectedColor && isColorOutOfStock(selectedColor))}
+              className={clsx(
+                "relative overflow-hidden flex-1 h-11 rounded-xl text-white font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-all whitespace-nowrap px-2",
+                selectedColor && isColorOutOfStock(selectedColor)
+                  ? "bg-neutral-400 cursor-not-allowed"
+                  : "bg-gradient-to-r from-[#FF0844] via-[#FF3B30] to-[#FF6A00] hover:brightness-105 active:scale-[0.98] animate-[buy-now-glow_1.8s_infinite_ease-in-out] cursor-pointer"
+              )}
             >
-              <span className="absolute inset-0 -translate-x-full animate-[shimmer-sweep_2.2s_infinite_ease-in-out] bg-gradient-to-r from-transparent via-white/40 to-transparent pointer-events-none" />
-              <Flame size={16} className="text-yellow-300 fill-yellow-400 shrink-0 animate-bounce" />
-              <span className="truncate font-black tracking-wide relative z-10">এখনই কিনুন</span>
+              {!(selectedColor && isColorOutOfStock(selectedColor)) && (
+                <span className="absolute inset-0 -translate-x-full animate-[shimmer-sweep_2.2s_infinite_ease-in-out] bg-gradient-to-r from-transparent via-white/40 to-transparent pointer-events-none" />
+              )}
+              <Flame size={16} className={selectedColor && isColorOutOfStock(selectedColor) ? "text-neutral-200" : "text-yellow-300 fill-yellow-400 shrink-0 animate-bounce"} />
+              <span className="truncate font-black tracking-wide relative z-10">
+                {selectedColor && isColorOutOfStock(selectedColor) ? "স্টক শেষ" : "এখনই কিনুন"}
+              </span>
             </button>
 
           </div>

@@ -2315,6 +2315,39 @@ app.post("/api/orders/create", async (req, res) => {
     }
     writeOrders(currentOrders);
 
+    // Automatic Server Stock Deduction for products.json
+    try {
+      const currentProducts = readProducts();
+      let productsModified = false;
+      const orderItems = Array.isArray(cleanOrder.products) ? cleanOrder.products : (Array.isArray(cleanOrder.items) ? cleanOrder.items : []);
+      for (const item of orderItems) {
+        if (!item || !item.id) continue;
+        const pIdx = currentProducts.findIndex((p: any) => p.id === item.id || p.sku === item.id || p.code === item.id);
+        if (pIdx !== -1) {
+          const prod = currentProducts[pIdx];
+          const qty = Math.max(1, Number(item.quantity) || 1);
+          const currentTotal = Number(prod.stockQuantity ?? prod.stock_quantity ?? 10);
+          const newTotal = Math.max(0, currentTotal - qty);
+          prod.stockQuantity = newTotal;
+          prod.stock_quantity = newTotal;
+          if (newTotal <= 0) {
+            prod.inStock = false;
+            prod.in_stock = false;
+          }
+          if (item.selectedColor && prod.colorStocks && typeof prod.colorStocks === 'object') {
+            const curColStock = Number(prod.colorStocks[item.selectedColor] || 0);
+            prod.colorStocks[item.selectedColor] = Math.max(0, curColStock - qty);
+          }
+          productsModified = true;
+        }
+      }
+      if (productsModified) {
+        writeProducts(currentProducts);
+      }
+    } catch (stockErr) {
+      console.warn("[OrderEngine] Stock deduction note:", stockErr);
+    }
+
     // Supabase PostgreSQL Order Synchronization
     try {
       const supa = getSupabaseServer();
