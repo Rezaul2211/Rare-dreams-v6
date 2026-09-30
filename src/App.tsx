@@ -20,6 +20,7 @@ import { seedProductsIfEmpty } from './lib/seed';
 import { lazyWithRetry } from './utils/lazyWithRetry';
 import AdminNotificationListener from './components/AdminNotificationListener';
 import CustomerNotificationListener from './components/CustomerNotificationListener';
+import { initGoogleTagManager, initGoogleAnalytics4 } from './lib/gtm';
 
 // Lazy loaded routes with automatic retry to prevent dynamic import fetch errors
 const Shop = lazyWithRetry(() => import('./pages/Shop'));
@@ -71,45 +72,15 @@ export default function App() {
     fetchConfig();
   }, [initializeAuth, fetchConfig]);
 
-  // Dynamically initialize Facebook Pixel when configured
+  // Dynamically initialize Google Tag Manager (GTM) and Google Analytics 4 (GA4)
   useEffect(() => {
-    const fbId = (config?.facebookPixelId || '1502286171625978').trim();
-    if (fbId && typeof window !== 'undefined') {
-      if (!(window as any)._fbq_initialized) {
-        (window as any)._fbq_initialized = true;
-        try {
-          const win = window as any;
-          if (!win.fbq) {
-            const n: any = function (...args: any[]) {
-              if (n.callMethod) {
-                n.callMethod(...args);
-              } else {
-                n.queue.push(args);
-              }
-            };
-            n.queue = [];
-            n.loaded = true;
-            n.version = '2.0';
-            win.fbq = n;
-            win._fbq = n;
-
-            const script = document.createElement('script');
-            script.async = true;
-            script.src = 'https://connect.facebook.net/en_US/fbevents.js';
-            script.onerror = () => {
-              console.warn("Could not load FB Pixel script.");
-            };
-            document.head.appendChild(script);
-          }
-
-          win.fbq?.('init', fbId);
-          win.fbq?.('track', 'PageView');
-        } catch (e) {
-          console.warn("FB Pixel load error:", e);
-        }
-      }
+    if (config?.googleTagManagerId) {
+      initGoogleTagManager(config.googleTagManagerId);
     }
-  }, [config?.facebookPixelId]);
+    if (config?.googleAnalyticsId) {
+      initGoogleAnalytics4(config.googleAnalyticsId);
+    }
+  }, [config?.googleTagManagerId, config?.googleAnalyticsId]);
 
   useEffect(() => {
     if (user?.role === 'admin') {

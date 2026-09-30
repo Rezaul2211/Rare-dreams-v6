@@ -163,6 +163,7 @@ export interface StoreConfig {
   facebookPixelId?: string;
   facebookPageId?: string;
   googleAnalyticsId?: string;
+  googleTagManagerId?: string;
 }
 
 export interface Review {
