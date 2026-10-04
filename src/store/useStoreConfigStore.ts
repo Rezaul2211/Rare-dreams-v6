@@ -29,7 +29,7 @@ export const DEFAULT_STORE_CONFIG: StoreConfig = {
   googleSiteVerification: '',
   canonicalDomain: 'https://raredreams.com.bd',
   ogImage: 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?q=80&w=1200&auto=format&fit=crop',
-  facebookPixelId: '',
+  facebookPixelId: '1502286171625978',
   facebookPageId: '',
   googleAnalyticsId: '',
   googleTagManagerId: 'GTM-N77DXKTV',

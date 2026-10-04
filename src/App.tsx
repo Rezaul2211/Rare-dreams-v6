@@ -72,7 +72,20 @@ export default function App() {
     fetchConfig();
   }, [initializeAuth, fetchConfig]);
 
-  // Dynamically initialize Google Tag Manager (GTM) and Google Analytics 4 (GA4)
+  // Dynamically initialize Facebook Pixel (Meta), Google Tag Manager (GTM) and Google Analytics 4 (GA4)
+  useEffect(() => {
+    const fbId = (config?.facebookPixelId || '1502286171625978').trim();
+    if (fbId && typeof window !== 'undefined') {
+      try {
+        if ((window as any).fbq) {
+          (window as any).fbq('init', fbId);
+        }
+      } catch (e) {
+        console.warn('FB Pixel init error:', e);
+      }
+    }
+  }, [config?.facebookPixelId]);
+
   useEffect(() => {
     if (config?.googleTagManagerId) {
       initGoogleTagManager(config.googleTagManagerId);

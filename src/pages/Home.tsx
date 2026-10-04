@@ -19,7 +19,7 @@ import { ProductCard } from '../components/ProductCard';
 import { CompactProductCard } from '../components/CompactProductCard';
 import { ProductSkeleton } from '../components/ProductSkeleton';
 import { DEFAULT_HERO_SLIDES, BannerSlide } from './admin/AdminSettings';
-import { useCategoryStore, DEFAULT_CATEGORY_BANNERS, normalizeCategoryTitle } from '../store/useCategoryStore';
+import { useCategoryStore, DEFAULT_CATEGORY_BANNERS, normalizeCategoryTitle, sortCategoriesByStandardOrder } from '../store/useCategoryStore';
 import { useLanguageStore, translateCategory } from '../store/useLanguageStore';
 import SEO from '../components/SEO';
 import { usePublishedProducts } from '../hooks/usePublishedProducts';
@@ -395,26 +395,28 @@ export default function Home() {
     return map;
   }, [allProducts, storeCategories]);
 
-  // 4 Main Categories (Men, Women, Kids, Footwear)
+  // 4 Main Categories (Men, Women, Kids, Footwear) in exact requested order
   const displayCategories = React.useMemo(() => {
-    if (storeCategories && storeCategories.length > 0) {
-      return storeCategories.slice(0, 4);
-    }
-    try {
-      const cached = localStorage.getItem('rare_dreams_categories');
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed.slice(0, 4);
-        }
-      }
-    } catch {}
-    return [
+    const defaultList = [
       { id: '1', title: 'Men', link: '/category/Men', image: 'https://images.unsplash.com/photo-1507679799987-c73779587ccf?q=80&w=400&q=60&auto=format&fit=crop' },
       { id: '2', title: 'Women', link: '/category/Women', image: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=400&q=60&auto=format&fit=crop' },
       { id: '3', title: 'Kids', link: '/category/Kids', image: 'https://images.unsplash.com/photo-1519457431-44ccd64a579b?q=80&w=400&q=60&auto=format&fit=crop' },
       { id: '4', title: 'Footwear', link: '/category/Footwear', image: 'https://images.unsplash.com/photo-1549298916-b41d501d3772?q=80&w=400&q=60&auto=format&fit=crop' },
     ];
+    if (storeCategories && storeCategories.length > 0) {
+      const sorted = sortCategoriesByStandardOrder(storeCategories);
+      return ['Men', 'Women', 'Kids', 'Footwear'].map(expectedTitle => {
+        const found = sorted.find(c => normalizeCategoryTitle(c.title).toLowerCase() === expectedTitle.toLowerCase());
+        const fallback = defaultList.find(d => d.title.toLowerCase() === expectedTitle.toLowerCase())!;
+        return {
+          id: found?.id || fallback.id,
+          title: expectedTitle,
+          link: found?.link || fallback.link,
+          image: found?.image || fallback.image,
+        };
+      });
+    }
+    return defaultList;
   }, [storeCategories]);
 
   return (
@@ -466,6 +468,9 @@ export default function Home() {
                     </div>
                   )}
                 </div>
+                <span className="mt-1.5 sm:mt-2 text-[11px] sm:text-xs md:text-sm font-bold text-neutral-800 group-hover:text-black transition-colors tracking-tight line-clamp-1">
+                  {cat.title}
+                </span>
               </Link>
             ))}
           </div>
