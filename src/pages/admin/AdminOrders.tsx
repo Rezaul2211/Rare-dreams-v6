@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo, memo } from 'react';
 import { Link } from 'react-router-dom';
-import { supabase } from '../../lib/supabase';
+import { supabase, getAuthHeaders } from '../../lib/supabase';
 import { Order } from '../../types';
 import { useStoreConfigStore } from '../../store/useStoreConfigStore';
 import { 
@@ -36,7 +36,19 @@ import OrderInvoice from '../../components/OrderInvoice';
 
 type OrderStatus = 'Pending' | 'Confirmed' | 'Processing' | 'Shipped' | 'Delivered' | 'Cancelled';
 
-const getStatusBadge = (status: OrderStatus) => {
+function normalizeOrderStatus(status?: string): OrderStatus {
+  const s = (status || 'pending').toLowerCase().trim();
+  if (s === 'pending') return 'Pending';
+  if (s === 'confirmed') return 'Confirmed';
+  if (s === 'processing') return 'Processing';
+  if (s === 'shipped') return 'Shipped';
+  if (s === 'delivered') return 'Delivered';
+  if (s === 'cancelled' || s === 'canceled') return 'Cancelled';
+  return 'Pending';
+}
+
+const getStatusBadge = (rawStatus: OrderStatus | string) => {
+  const status = normalizeOrderStatus(rawStatus);
   switch (status) {
     case 'Pending':
       return <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200"><Clock size={11} className="mr-1" /> Pending</span>;
@@ -201,7 +213,7 @@ const OrderCard = memo(({
 
         {/* Quick Action Controls */}
         <div className="flex flex-wrap items-center gap-1.5 border-t lg:border-t-0 pt-2 lg:pt-0 shrink-0">
-          {order.status === 'Pending' && (
+          {normalizeOrderStatus(order.status) === 'Pending' && (
             <>
               <button 
                 onClick={() => onStatusChange(order.id, 'Confirmed')}
@@ -345,18 +357,19 @@ export default function AdminOrders() {
 
     setRefreshingTrackingId(order.id);
     try {
+      const authHeaders = await getAuthHeaders({
+        'x-steadfast-api-key': config.steadfastApiKey || '',
+        'x-steadfast-secret-key': config.steadfastSecretKey || ''
+      });
       const res = await fetch(`/api/courier/steadfast/track/${code}`, {
-        headers: {
-          'x-steadfast-api-key': config.steadfastApiKey || '',
-          'x-steadfast-secret-key': config.steadfastSecretKey || ''
-        }
+        headers: authHeaders
       });
       const data = await res.json();
       if (res.ok && data.success && data.status) {
         try {
           await supabase.from('orders').update({
             courier_status: data.status,
-            courierStatus: data.status
+            updated_at: new Date().toISOString()
           }).eq('id', order.id);
         } catch (e) {}
         setOrders(prev => prev.map(o => o.id === order.id ? { ...o, courierStatus: data.status } : o));
@@ -378,14 +391,19 @@ export default function AdminOrders() {
     // 1. First fetch from Zero-Quota Server API
     let serverOrdersLoaded = false;
     try {
-      const res = await fetch('/api/orders');
+      const authHeaders = await getAuthHeaders();
+      const res = await fetch('/api/orders', { headers: authHeaders });
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data?.orders)) {
-          setOrders(data.orders);
+          const normalizedServerOrders = data.orders.map((o: any) => ({
+            ...o,
+            status: normalizeOrderStatus(o.status || o.order_status),
+          }));
+          setOrders(normalizedServerOrders);
           serverOrdersLoaded = true;
           try {
-            localStorage.setItem('cached_admin_orders', JSON.stringify(data.orders));
+            localStorage.setItem('cached_admin_orders', JSON.stringify(normalizedServerOrders));
           } catch (e) {}
         }
       }
@@ -415,7 +433,10 @@ export default function AdminOrders() {
           total: o.total,
           paymentMethod: o.payment_method,
           paymentStatus: o.payment_status,
-          status: o.order_status || 'Pending',
+          courierTrackingCode: o.steadfast_tracking_code || o.courierTrackingCode || '',
+          courierConsignmentId: o.steadfast_consignment_id || o.courierConsignmentId || '',
+          courierStatus: o.courier_status || o.courierStatus || '',
+          status: normalizeOrderStatus(o.order_status),
           createdAt: o.created_at,
           updatedAt: o.updated_at,
         } as any));
@@ -482,7 +503,8 @@ export default function AdminOrders() {
 
   const filteredOrders = useMemo(() => {
     return orders.filter(order => {
-      const matchesTab = activeTab === 'All' || order.status === activeTab;
+      const normalized = normalizeOrderStatus(order.status);
+      const matchesTab = activeTab === 'All' || normalized === activeTab;
       const q = searchQuery.toLowerCase().trim();
       const matchesSearch = !q || 
         order.id.toLowerCase().includes(q) ||
@@ -500,14 +522,15 @@ export default function AdminOrders() {
   const { pendingCount, confirmedCount, processingCount, shippedCount, deliveredCount, cancelledCount, totalRevenue } = useMemo(() => {
     let p = 0, c = 0, pr = 0, s = 0, d = 0, can = 0, rev = 0;
     orders.forEach(o => {
-      if (o.status === 'Pending') p++;
-      else if (o.status === 'Confirmed') c++;
-      else if (o.status === 'Processing') pr++;
-      else if (o.status === 'Shipped') s++;
-      else if (o.status === 'Delivered') {
+      const st = normalizeOrderStatus(o.status);
+      if (st === 'Pending') p++;
+      else if (st === 'Confirmed') c++;
+      else if (st === 'Processing') pr++;
+      else if (st === 'Shipped') s++;
+      else if (st === 'Delivered') {
         d++;
         rev += Number(o.total || 0);
-      } else if (o.status === 'Cancelled') can++;
+      } else if (st === 'Cancelled') can++;
     });
     return {
       pendingCount: p,

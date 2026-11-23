@@ -6,6 +6,8 @@ import { useAuthStore } from '../store/useAuthStore';
 import { useStoreConfigStore } from '../store/useStoreConfigStore';
 import { trackPurchase } from '../lib/pixel';
 import { saveAddressFromOrder } from '../lib/supabaseDb';
+import { deductProductStock } from '../hooks/usePublishedProducts';
+import { broadcastNewOrderAlert } from '../lib/supabasePushService';
 
 import { 
   ChevronLeft, 
@@ -149,31 +151,99 @@ export default function PaymentGateway() {
         createdAt: new Date().toISOString(),
       };
 
+      const trxCode = transactionId.trim().toUpperCase();
+      const paymentMetaNote = `[Payment: ${paymentMethod.toUpperCase()} | TrxID: ${trxCode} | Sender: ${cleanSender}]`;
+      const combinedNotes = [paymentMetaNote, formData.orderNotes.trim()].filter(Boolean).join(' ');
+
+      let serverSaveSuccess = false;
       try {
-        await supabase.from('orders').upsert({
+        const srvRes = await fetch('/api/orders/create', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(orderData)
+        });
+        if (srvRes.ok) {
+          const srvJson = await srvRes.json();
+          if (srvJson?.success) serverSaveSuccess = true;
+        }
+      } catch (srvErr) {
+        console.warn('[PaymentGateway] Server order save note:', srvErr);
+      }
+
+      let supabaseSaveSuccess = false;
+      try {
+        const basePayload = {
           id: orderId,
           order_number: orderId,
           customer_name: formData.name.trim(),
           customer_phone: cleanPhone,
           customer_address: formData.address.trim(),
           customer_city: `${formData.thana ? formData.thana + ', ' : ''}${formData.district}`,
-          customer_notes: formData.orderNotes.trim() || '',
+          customer_notes: combinedNotes,
           items: sanitizedProducts,
           subtotal: Number(subtotal) || 0,
           delivery_charge: Number(shipping) || 0,
+          discount: 0,
           total: Number(total) || 0,
           payment_method: paymentMethod,
           payment_status: 'pending_verification',
-          transaction_id: transactionId.trim().toUpperCase(),
-          sender_number: cleanSender,
           order_status: 'Pending',
-          status: 'Pending',
-          user_id: user?.uid || 'guest',
+          source: 'website',
           created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        };
+
+        const { error: extErr } = await supabase.from('orders').upsert({
+          ...basePayload,
+          transaction_id: trxCode,
+          sender_number: cleanSender,
         });
+
+        if (extErr) {
+          const { error: baseErr } = await supabase.from('orders').upsert(basePayload);
+          if (!baseErr) {
+            supabaseSaveSuccess = true;
+          } else {
+            console.warn('[PaymentGateway] Supabase order save error:', baseErr.message);
+          }
+        } else {
+          supabaseSaveSuccess = true;
+        }
       } catch (dbErr) {
         console.warn('Direct order save note:', dbErr);
       }
+
+      if (!serverSaveSuccess && !supabaseSaveSuccess) {
+        throw new Error('অর্ডার সংরক্ষণ করা সম্ভব হয়নি। অনুগ্রহ করে পুনরায় চেষ্টা করুন।');
+      }
+
+      // Deduct stock for purchased items
+      for (const item of sanitizedProducts) {
+        if (item.id) {
+          deductProductStock(item.id, item.selectedColor, item.quantity).catch(() => {});
+        }
+      }
+
+      // Notify admins via WebPush & Supabase realtime alert
+      fetch('/api/notifications/push-admin-order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          orderId,
+          customerName: formData.name.trim(),
+          phone: cleanPhone,
+          total: Number(total) || 0,
+          district: formData.district || ''
+        })
+      }).catch(() => {});
+
+      broadcastNewOrderAlert({
+        orderId,
+        customerName: formData.name.trim(),
+        phone: cleanPhone,
+        total: Number(total) || 0,
+        district: formData.district || ''
+      }).catch(() => {});
 
       // Save address to user profile for future 1-click checkout
       try {

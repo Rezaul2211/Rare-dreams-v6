@@ -1,4 +1,4 @@
-/firebase-messaging-sw.js
+/sw.js
   Service-Worker-Allowed: /
   Cache-Control: public, max-age=0, must-revalidate
 

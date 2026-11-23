@@ -93,17 +93,11 @@ export default function TrackOrder() {
 
       if (results.length === 0) {
         try {
-          const allRes = await fetch('/api/orders');
-          if (allRes.ok) {
-            const allData = await allRes.json();
-            if (Array.isArray(allData?.orders)) {
-              const matched = allData.orders.filter((o: any) => 
-                (o.id && o.id.toLowerCase() === cleanTerm.toLowerCase()) ||
-                (o.phone && o.phone.replace(/[^0-9]/g, '').includes(cleanPhone.replace(/[^0-9]/g, '')))
-              );
-              if (matched.length > 0) {
-                results.push(...matched);
-              }
+          const trackRes = await fetch(`/api/orders/track?q=${encodeURIComponent(cleanTerm)}`);
+          if (trackRes.ok) {
+            const trackData = await trackRes.json();
+            if (Array.isArray(trackData?.orders) && trackData.orders.length > 0) {
+              results.push(...trackData.orders);
             }
           }
         } catch (e) {}

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate, Link } from 'react-router-dom';
-import { supabase } from '../lib/supabase';
+import { supabase, getAuthHeaders } from '../lib/supabase';
 import { useAuthStore } from '../store/useAuthStore';
 import { useCartStore } from '../store/useCartStore';
 import { useWishlistStore } from '../store/useWishlistStore';
@@ -152,20 +152,15 @@ export default function Account() {
     const fetchBackgroundStats = async () => {
       let ordersLoaded = false;
       try {
-        // 1. Try local server disk orders first
+        // 1. Try authenticated user orders endpoint first
         try {
-          const srvRes = await fetch('/api/orders');
-          if (srvRes.ok) {
-            const srvData = await srvRes.json();
-            if (Array.isArray(srvData?.orders)) {
-              const matched = srvData.orders.filter((o: any) => {
-                if (user?.uid && (o.userId === user.uid || o.customerId === user.uid)) return true;
-                if (user?.email && o.customerEmail && o.customerEmail.toLowerCase() === user.email.toLowerCase()) return true;
-                if (user?.phoneNumber && o.phone && o.phone.replace(/[^0-9]/g, '') === user.phoneNumber.replace(/[^0-9]/g, '')) return true;
-                return false;
-              });
-              if (matched.length > 0) {
-                setOrders(matched);
+          const authHeaders = await getAuthHeaders();
+          if (authHeaders['Authorization']) {
+            const srvRes = await fetch('/api/orders/my', { headers: authHeaders });
+            if (srvRes.ok) {
+              const srvData = await srvRes.json();
+              if (Array.isArray(srvData?.orders) && srvData.orders.length > 0) {
+                setOrders(srvData.orders);
                 ordersLoaded = true;
               }
             }

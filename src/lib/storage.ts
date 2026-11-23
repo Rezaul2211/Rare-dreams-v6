@@ -1,5 +1,9 @@
-import { supabase } from './supabase';
-import { v4 as uuidv4 } from 'uuid';
+import { supabase, getAuthHeaders } from './supabase';
+
+const shortId = () =>
+  typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID().slice(0, 8)
+    : Math.random().toString(36).slice(2, 10);
 
 export const dataUrlToBlob = async (dataUrl: string): Promise<Blob> => {
   const res = await fetch(dataUrl);
@@ -34,7 +38,7 @@ export const uploadToSupabaseStorage = async (
   else if (contentType === 'image/gif') ext = 'gif';
 
   const cleanFolder = folder.replace(/^\/+|\/+$/g, '') || 'products';
-  const fileName = `${cleanFolder}/${Date.now()}_${uuidv4().substring(0, 8)}.${ext}`;
+  const fileName = `${cleanFolder}/${Date.now()}_${shortId()}.${ext}`;
 
   // 1. Direct Supabase Storage Client Upload
   try {
@@ -64,14 +68,15 @@ export const uploadToSupabaseStorage = async (
   // 2. Server-side Supabase Storage Proxy Upload
   try {
     const dataUrl = await fileToDataUrl(file);
+    const authHeaders = await getAuthHeaders({ 'Content-Type': 'application/json' });
     const srvRes = await fetch('/api/storage/upload', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authHeaders,
       body: JSON.stringify({
         dataUrl,
         bucket,
         folder: cleanFolder,
-        filename: `${Date.now()}_${uuidv4().substring(0, 8)}.${ext}`,
+        filename: `${Date.now()}_${shortId()}.${ext}`,
         contentType
       })
     });
@@ -86,9 +91,11 @@ export const uploadToSupabaseStorage = async (
     console.warn(`[Supabase Storage] Server proxy upload warning:`, srvErr?.message || srvErr);
   }
 
-  // 3. Fallback: If both direct and proxy failed because bucket is not yet configured,
-  // we check if a public fallback URL is provided or safely convert
+  // 3. Controlled Fallback: Only allow tiny inline data URLs (<200KB); reject huge base64 blobs
   const fallbackDataUrl = await fileToDataUrl(file);
-  console.warn(`[Supabase Storage Note] Image uploaded as base64 dataUrl pending Supabase storage bucket '${bucket}' creation.`);
+  if (fallbackDataUrl.length > 250000) {
+    throw new Error('ছবি আপলোড করা সম্ভব হয়নি। অনুগ্রহ করে ইন্টারনেট সংযোগ বা Storage সেটিংস পরীক্ষা করুন।');
+  }
+  console.warn(`[Supabase Storage Note] Image stored inline (<200KB) pending Supabase storage bucket '${bucket}' upload.`);
   return fallbackDataUrl;
 };

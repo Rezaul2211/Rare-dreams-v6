@@ -14,11 +14,10 @@ import {
   ChevronRight
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
-import { Product } from '../types';
+import { Product, type BannerSlide } from '../types';
 import { ProductCard } from '../components/ProductCard';
 import { CompactProductCard } from '../components/CompactProductCard';
 import { ProductSkeleton } from '../components/ProductSkeleton';
-import { BannerSlide } from './admin/AdminSettings';
 import { useCategoryStore, normalizeCategoryTitle, sortCategoriesByStandardOrder } from '../store/useCategoryStore';
 import { useLanguageStore, translateCategory } from '../store/useLanguageStore';
 import SEO from '../components/SEO';

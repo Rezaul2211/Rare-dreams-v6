@@ -1,5 +1,7 @@
 User-agent: *
 Allow: /
-Disallow: /admin
+Disallow: /admin/
+Disallow: /account/
+Disallow: /checkout/
 
-Sitemap: https://rare-dreams.vercel.app/sitemap.xml
+Sitemap: https://raredreams.pages.dev/sitemap.xml

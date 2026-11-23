@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { supabase } from '../../lib/supabase';
+import { supabase, getAuthHeaders } from '../../lib/supabase';
 import { useAuthStore } from '../../store/useAuthStore';
 import { 
   ShoppingBag, 
@@ -102,7 +102,8 @@ export default function AdminDashboard() {
     // 1. Instant Zero-Quota Server Disk Summary Fetch
     const fetchServerSummary = async () => {
       try {
-        const res = await fetch('/api/admin/summary');
+        const authHeaders = await getAuthHeaders();
+        const res = await fetch('/api/admin/summary', { headers: authHeaders });
         if (res.ok) {
           const data = await res.json();
           if (data?.stats) {

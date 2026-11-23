@@ -2,13 +2,12 @@ import express from "express";
 import path from "path";
 import fs from "fs";
 import { createServer as createViteServer } from "vite";
-import Stripe from "stripe";
 import webpush from "web-push";
 import { GoogleGenAI } from "@google/genai";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 
-const SUPABASE_URL = "https://ijopjjhqznggyiwzgoce.supabase.co";
-const SUPABASE_ANON_KEY = "sb_publishable_bEiyoxRI1qpBddh7McHnyQ_pPCJkL0m";
+const SUPABASE_URL = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || "https://ijopjjhqznggyiwzgoce.supabase.co";
+const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY || "sb_publishable_bEiyoxRI1qpBddh7McHnyQ_pPCJkL0m";
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 
 let supabaseServer: any = null;
@@ -27,17 +26,21 @@ function getSupabaseServer() {
 }
 
 const VAPID_PUBLIC_KEY = process.env.VAPID_PUBLIC_KEY || "BDa6JUFB_Um0OUPJxaFZUxwOxRaAGBrzsD0lemYYeZmKD45lsbpbieaA66x35A3RaRK9tfK4eQ33z5OAsHlpRYs";
-const VAPID_PRIVATE_KEY = process.env.VAPID_PRIVATE_KEY || "16k69Uf8AFtVvrGKa8wlA5q2ihOoZqtG7QYQNbXXH28";
+const VAPID_PRIVATE_KEY = (process.env.VAPID_PRIVATE_KEY || "").trim();
 
-try {
-  webpush.setVapidDetails(
-    "mailto:admin@raredreamsbd.com",
-    VAPID_PUBLIC_KEY,
-    VAPID_PRIVATE_KEY
-  );
-  console.log("[WebPush] VAPID details configured successfully.");
-} catch (vErr) {
-  console.warn("[WebPush] VAPID setup note:", vErr);
+if (VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY) {
+  try {
+    webpush.setVapidDetails(
+      "mailto:admin@raredreamsbd.com",
+      VAPID_PUBLIC_KEY,
+      VAPID_PRIVATE_KEY
+    );
+    console.log("[WebPush] VAPID details configured successfully.");
+  } catch (vErr) {
+    console.warn("[WebPush] VAPID setup note:", vErr);
+  }
+} else {
+  console.log("[WebPush] VAPID_PRIVATE_KEY not configured in environment; push dispatch disabled until configured.");
 }
 
 const app = express();
@@ -54,16 +57,6 @@ function getGeminiClient(): GoogleGenAI | null {
   return geminiClient;
 }
 
-// Lazy initialized Stripe client
-let stripeClient: Stripe | null = null;
-function getStripe(): Stripe {
-  if (!stripeClient) {
-    const key = (process.env.STRIPE_SECRET_KEY || "sk_test_placeholder_key_not_configured").trim();
-    stripeClient = new Stripe(key);
-  }
-  return stripeClient;
-}
-
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ limit: '50mb', extended: true }));
 
@@ -71,11 +64,11 @@ app.use(express.urlencoded({ limit: '50mb', extended: true }));
 app.use('/uploads', express.static(path.join(process.cwd(), 'public/uploads')));
 app.use(express.static(path.join(process.cwd(), 'public')));
 
-// Preconnect and DNS headers for Google Fonts & Firebase to accelerate LCP & eliminate CLS
+// Preconnect and DNS headers for Google Fonts & Supabase to accelerate LCP & eliminate CLS
 app.use((req, res, next) => {
   res.setHeader(
     'Link',
-    '<https://fonts.googleapis.com>; rel=preconnect, <https://fonts.gstatic.com>; rel=preconnect; crossorigin, <https://firestore.googleapis.com>; rel=preconnect'
+    '<https://fonts.googleapis.com>; rel=preconnect, <https://fonts.gstatic.com>; rel=preconnect; crossorigin, <https://ijopjjhqznggyiwzgoce.supabase.co>; rel=preconnect'
   );
   next();
 });
@@ -804,40 +797,6 @@ Return JSON strictly: {"subcategory": "SUBCATEGORY_NAME", "tags": ["TAG1", "TAG2
   }
 });
 
-// -------------------------------------------------------------
-// 5. Checkout & Stripe
-// -------------------------------------------------------------
-app.post("/api/create-checkout-session", async (req, res) => {
-  try {
-    const stripe = getStripe();
-    const { items, orderId, successUrl, cancelUrl } = req.body;
-
-    const session = await stripe.checkout.sessions.create({
-      payment_method_types: ['card'],
-      line_items: items.map((item: any) => ({
-        price_data: {
-          currency: 'usd',
-          product_data: {
-            name: item.name,
-            images: item.images && item.images.length > 0 ? [item.images[0]] : [],
-          },
-          unit_amount: Math.round(item.price * 100),
-        },
-        quantity: item.quantity,
-      })),
-      mode: 'payment',
-      success_url: successUrl,
-      cancel_url: cancelUrl,
-      client_reference_id: orderId,
-    });
-
-    res.json({ id: session.id, url: session.url });
-  } catch (error: any) {
-    console.error("Stripe error:", error);
-    res.status(500).json({ error: error.message || "Failed to create checkout session" });
-  }
-});
-
 // In-memory & Persistent Push Subscriptions Store (Guarantees background push delivery via W3C WebPush)
 interface PushSubRecord {
   token: string;
@@ -912,6 +871,46 @@ async function isUserAuthorizedAdmin(email: string, role?: string): Promise<bool
   } catch (err) {}
   
   return false;
+}
+
+async function getAuthenticatedSupabaseUser(req: express.Request) {
+  const authHeader = (req.headers.authorization || '').toString();
+  if (!authHeader.startsWith('Bearer ')) return null;
+  const token = authHeader.slice(7).trim();
+  if (!token) return null;
+  const supa = getSupabaseServer();
+  if (!supa) return null;
+  try {
+    const { data, error } = await supa.auth.getUser(token);
+    if (error || !data?.user) return null;
+    return data.user;
+  } catch {
+    return null;
+  }
+}
+
+async function requireAuth(req: express.Request, res: express.Response, next: express.NextFunction) {
+  const user = await getAuthenticatedSupabaseUser(req);
+  if (!user) {
+    return res.status(401).json({ success: false, message: 'Authentication required.' });
+  }
+  (req as any).authUser = user;
+  next();
+}
+
+async function requireAdmin(req: express.Request, res: express.Response, next: express.NextFunction) {
+  const user = await getAuthenticatedSupabaseUser(req);
+  if (!user) {
+    return res.status(401).json({ success: false, message: 'Admin authentication required.' });
+  }
+  const email = user.email || '';
+  const role = (user.user_metadata?.role || user.app_metadata?.role || '').toString();
+  const ok = await isUserAuthorizedAdmin(email, role);
+  if (!ok) {
+    return res.status(403).json({ success: false, message: 'Admin access required.' });
+  }
+  (req as any).authUser = user;
+  next();
 }
 
 // Helper to broadcast push notification to all authorized admins
@@ -1043,7 +1042,7 @@ app.get("/api/push/vapid-key", (req, res) => {
 });
 
 // Get Push Subscription status
-app.get("/api/push/subscribers-count", (req, res) => {
+app.get("/api/push/subscribers-count", requireAdmin, (req, res) => {
   let adminCount = 0;
   activePushSubscriptions.forEach((sub) => {
     const role = (sub.role || '').toLowerCase();
@@ -1126,7 +1125,7 @@ app.post("/api/notifications/push-admin-order", async (req, res) => {
 });
 
 // Broadcast Push Notification (Marketing & Campaigns from Admin)
-app.post("/api/notifications/broadcast", async (req, res) => {
+app.post("/api/notifications/broadcast", requireAdmin, async (req, res) => {
   try {
     const { title, body, target, url, imageUrl } = req.body;
     if (!title || !body) {
@@ -1385,7 +1384,7 @@ RESPONSE FORMAT:
 // -------------------------------------------------------------
 // 7. Real-Time System Diagnostics Endpoint (Grok AI & Services)
 // -------------------------------------------------------------
-app.get("/api/admin/diagnostics", async (req, res) => {
+app.get("/api/admin/diagnostics", requireAdmin, async (req, res) => {
   const startTime = Date.now();
   const grokConfig = getGrokConfig();
   const isKeyConfigured = Boolean(grokConfig && grokConfig.key);
@@ -1559,11 +1558,11 @@ const handleGrokTest = async (req: express.Request, res: express.Response) => {
   }
 };
 
-app.post("/api/admin/diagnostics/test-grok", handleGrokTest);
-app.post("/api/admin/diagnostics/test-gemini", handleGrokTest); // backward compatibility
+app.post("/api/admin/diagnostics/test-grok", requireAdmin, handleGrokTest);
+app.post("/api/admin/diagnostics/test-gemini", requireAdmin, handleGrokTest); // backward compatibility
 
 // Clear Diagnostic Logs Endpoint
-app.delete("/api/admin/diagnostics/logs", (req, res) => {
+app.delete("/api/admin/diagnostics/logs", requireAdmin, (req, res) => {
   systemLogs.length = 0;
   addSystemLog({
     level: 'info',
@@ -1574,7 +1573,7 @@ app.delete("/api/admin/diagnostics/logs", (req, res) => {
 });
 
 // Update runtime Grok API key endpoint
-app.post("/api/admin/diagnostics/update-key", (req, res) => {
+app.post("/api/admin/diagnostics/update-key", requireAdmin, (req, res) => {
   const { apiKey } = req.body;
   if (!apiKey || typeof apiKey !== 'string') {
     return res.status(400).json({ success: false, error: "API key is required" });
@@ -1624,7 +1623,7 @@ function getSteadfastCredentials(req?: express.Request): SteadfastCredentials | 
 }
 
 // 1. Check Steadfast Credentials & Balance
-app.post("/api/courier/steadfast/check-credentials", async (req, res) => {
+app.post("/api/courier/steadfast/check-credentials", requireAdmin, async (req, res) => {
   const creds = getSteadfastCredentials(req);
   if (!creds) {
     return res.status(400).json({
@@ -1692,7 +1691,7 @@ app.post("/api/courier/steadfast/check-credentials", async (req, res) => {
 });
 
 // 2. 1-Click Create Order / Book Parcel on Steadfast
-app.post("/api/courier/steadfast/create-order", async (req, res) => {
+app.post("/api/courier/steadfast/create-order", requireAdmin, async (req, res) => {
   const creds = getSteadfastCredentials(req);
   if (!creds) {
     return res.status(400).json({
@@ -1803,7 +1802,7 @@ app.post("/api/courier/steadfast/create-order", async (req, res) => {
 });
 
 // 3. Check Real-Time Delivery Status by Tracking Code or Consignment ID
-app.get("/api/courier/steadfast/track/:identifier", async (req, res) => {
+app.get("/api/courier/steadfast/track/:identifier", requireAdmin, async (req, res) => {
   const creds = getSteadfastCredentials(req);
   if (!creds) {
     return res.status(400).json({
@@ -1812,7 +1811,13 @@ app.get("/api/courier/steadfast/track/:identifier", async (req, res) => {
     });
   }
 
-  const { identifier } = req.params;
+  const identifier = String(req.params.identifier || '').trim();
+  if (!/^[A-Za-z0-9_-]{3,64}$/.test(identifier)) {
+    return res.status(400).json({
+      success: false,
+      message: "অবৈধ ট্র্যাকিং কোড ফরম্যাট।"
+    });
+  }
   const isCid = /^\d+$/.test(identifier);
   const endpoint = isCid 
     ? `https://portal.steadfast.com.bd/api/v1/status_by_cid/${identifier}`
@@ -1882,10 +1887,10 @@ app.get("/sitemap.xml", (req, res) => {
   const mainPages = [
     { loc: `${baseUrl}/`, priority: "1.0", changefreq: "daily" },
     { loc: `${baseUrl}/shop`, priority: "0.9", changefreq: "daily" },
-    { loc: `${baseUrl}/category/Men's%20items`, priority: "0.8", changefreq: "daily" },
-    { loc: `${baseUrl}/category/Women's%20items`, priority: "0.8", changefreq: "daily" },
-    { loc: `${baseUrl}/category/Baby%20items`, priority: "0.8", changefreq: "daily" },
-    { loc: `${baseUrl}/category/Foot%20wear`, priority: "0.8", changefreq: "daily" },
+    { loc: `${baseUrl}/category/Men`, priority: "0.8", changefreq: "daily" },
+    { loc: `${baseUrl}/category/Women`, priority: "0.8", changefreq: "daily" },
+    { loc: `${baseUrl}/category/Kids`, priority: "0.8", changefreq: "daily" },
+    { loc: `${baseUrl}/category/Footwear`, priority: "0.8", changefreq: "daily" },
     { loc: `${baseUrl}/track-order`, priority: "0.6", changefreq: "monthly" },
     { loc: `${baseUrl}/help`, priority: "0.5", changefreq: "monthly" },
   ];
@@ -2075,7 +2080,7 @@ app.get("/api/site-settings", (req, res) => {
   });
 });
 
-app.post("/api/site-settings", (req, res) => {
+app.post("/api/site-settings", requireAdmin, (req, res) => {
   const { config, logoUrl, banners, categories } = req.body || {};
   let finalLogoUrl = logoUrl;
 
@@ -2157,7 +2162,7 @@ app.post("/api/site-settings", (req, res) => {
   });
 });
 
-app.post("/api/site-settings/restore-logo", (req, res) => {
+app.post("/api/site-settings/restore-logo", requireAdmin, (req, res) => {
   const { logoUrl } = req.body || {};
   if (!logoUrl) {
     return res.status(400).json({ success: false, message: "logoUrl is required" });
@@ -2179,7 +2184,7 @@ app.post("/api/site-settings/restore-logo", (req, res) => {
 // SUPABASE STORAGE ASSET UPLOAD ENDPOINT
 // Uploads products, logos, banners, category photos to Supabase Storage
 // =============================================================
-app.post("/api/storage/upload", async (req, res) => {
+app.post("/api/storage/upload", requireAdmin, async (req, res) => {
   try {
     const { dataUrl, bucket = "website-assets", folder = "products", filename, contentType = "image/jpeg" } = req.body || {};
     if (!dataUrl || typeof dataUrl !== "string") {
@@ -2192,8 +2197,9 @@ app.post("/api/storage/upload", async (req, res) => {
     }
 
     const buffer = Buffer.from(matches[2], 'base64');
-    const safeFolder = folder.replace(/^\/+|\/+$/g, '') || 'products';
-    const safeFilename = filename || `${Date.now()}_${Math.random().toString(36).substring(2, 8)}.jpg`;
+    const safeFolder = String(folder).replace(/[^a-zA-Z0-9_-]/g, '') || 'products';
+    const baseName = filename ? path.basename(String(filename)).replace(/[^a-zA-Z0-9._-]/g, '') : '';
+    const safeFilename = baseName || `${Date.now()}_${Math.random().toString(36).substring(2, 8)}.jpg`;
     const filePath = `${safeFolder}/${safeFilename}`;
 
     const supa = getSupabaseServer();
@@ -2213,10 +2219,18 @@ app.post("/api/storage/upload", async (req, res) => {
       console.warn("[Server Storage] Supabase bucket upload note:", uploadError.message);
     }
 
-    // Fallback: save to public/uploads
-    const localDir = path.join(process.cwd(), "public", "uploads", safeFolder);
+    // Fallback: save to public/uploads with strict path confinement
+    const uploadsBaseDir = path.resolve(process.cwd(), "public", "uploads");
+    const localDir = path.resolve(uploadsBaseDir, safeFolder);
+    if (!localDir.startsWith(uploadsBaseDir + path.sep)) {
+      return res.status(400).json({ success: false, message: "Invalid upload folder." });
+    }
     if (!fs.existsSync(localDir)) fs.mkdirSync(localDir, { recursive: true });
-    fs.writeFileSync(path.join(localDir, safeFilename), buffer);
+    const targetFilePath = path.resolve(localDir, safeFilename);
+    if (!targetFilePath.startsWith(localDir + path.sep)) {
+      return res.status(400).json({ success: false, message: "Invalid filename." });
+    }
+    fs.writeFileSync(targetFilePath, buffer);
     const localUrl = `/uploads/${safeFolder}/${safeFilename}`;
     return res.json({ success: true, url: localUrl, publicUrl: localUrl });
   } catch (err: any) {
@@ -2225,7 +2239,7 @@ app.post("/api/storage/upload", async (req, res) => {
   }
 });
 
-app.post("/api/upload", (req, res) => {
+app.post("/api/upload", requireAdmin, (req, res) => {
   try {
     const { dataUrl, fileData, folder = "products", filename, contentType } = req.body || {};
     const rawData = dataUrl || fileData;
@@ -2234,8 +2248,12 @@ app.post("/api/upload", (req, res) => {
       return res.status(400).json({ success: false, message: "Valid image data is required (dataUrl or fileData string)." });
     }
 
-    const safeFolder = folder.replace(/[^a-zA-Z0-9_-]/g, "") || "uploads";
-    const uploadDir = path.join(process.cwd(), "public", "uploads", safeFolder);
+    const uploadsBaseDir = path.resolve(process.cwd(), "public", "uploads");
+    const safeFolder = String(folder).replace(/[^a-zA-Z0-9_-]/g, "") || "uploads";
+    const uploadDir = path.resolve(uploadsBaseDir, safeFolder);
+    if (!uploadDir.startsWith(uploadsBaseDir + path.sep)) {
+      return res.status(400).json({ success: false, message: "Invalid upload folder." });
+    }
     if (!fs.existsSync(uploadDir)) {
       fs.mkdirSync(uploadDir, { recursive: true });
     }
@@ -2265,8 +2283,12 @@ app.post("/api/upload", (req, res) => {
     }
 
     const randStr = Math.random().toString(36).substring(2, 9);
-    const safeFilename = filename ? filename.replace(/[^a-zA-Z0-9._-]/g, "") : `${Date.now()}_${randStr}.${ext}`;
-    const filePath = path.join(uploadDir, safeFilename);
+    const baseName = filename ? path.basename(String(filename)).replace(/[^a-zA-Z0-9._-]/g, "") : "";
+    const safeFilename = baseName || `${Date.now()}_${randStr}.${ext}`;
+    const filePath = path.resolve(uploadDir, safeFilename);
+    if (!filePath.startsWith(uploadDir + path.sep)) {
+      return res.status(400).json({ success: false, message: "Invalid filename." });
+    }
 
     fs.writeFileSync(filePath, buffer);
     const publicUrl = `/uploads/${safeFolder}/${safeFilename}`;
@@ -2409,14 +2431,55 @@ app.post("/api/orders/create", async (req, res) => {
   }
 });
 
-// 2. Fetch All Orders (For Admin Panel & Dashboard)
-app.get("/api/orders", (req, res) => {
+// 2. Fetch All Orders (Admin Only)
+app.get("/api/orders", requireAdmin, (req, res) => {
   const orders = readOrders();
   res.json({
     success: true,
     orders,
     count: orders.length
   });
+});
+
+// 2b. Scoped Public Order Tracking Endpoint (matches exact Order ID or exact phone digits only)
+app.get("/api/orders/track", (req, res) => {
+  const rawQuery = String(req.query.q || '').trim().replace(/^#/, '');
+  if (!rawQuery || rawQuery.length < 4) {
+    return res.status(400).json({ success: false, message: "Valid order ID or phone number required." });
+  }
+
+  const orders = readOrders();
+  const queryLower = rawQuery.toLowerCase();
+  const queryDigits = rawQuery.replace(/[^0-9]/g, '');
+
+  const matched = orders.filter((o: any) => {
+    if (o.id && String(o.id).toLowerCase() === queryLower) return true;
+    if (queryDigits.length >= 10 && o.phone) {
+      const orderDigits = String(o.phone).replace(/[^0-9]/g, '');
+      return orderDigits === queryDigits || orderDigits.endsWith(queryDigits.slice(-10));
+    }
+    return false;
+  });
+
+  res.json({ success: true, orders: matched });
+});
+
+// 2c. Authenticated User Orders Endpoint
+app.get("/api/orders/my", requireAuth, (req, res) => {
+  const authUser = (req as any).authUser;
+  const orders = readOrders();
+  const userId = authUser?.id || '';
+  const userEmail = (authUser?.email || '').toLowerCase();
+  const userPhone = (authUser?.phone || '').replace(/[^0-9]/g, '');
+
+  const matched = orders.filter((o: any) => {
+    if (userId && (o.userId === userId || o.customerId === userId)) return true;
+    if (userEmail && (o.email || o.customerEmail || '').toLowerCase() === userEmail) return true;
+    if (userPhone && o.phone && String(o.phone).replace(/[^0-9]/g, '').endsWith(userPhone.slice(-10))) return true;
+    return false;
+  });
+
+  res.json({ success: true, orders: matched });
 });
 
 // 3. Fetch Single Order by ID (For Invoice / Order Tracking / Success Page)
@@ -2429,8 +2492,8 @@ app.get("/api/orders/:id", (req, res) => {
   res.json({ success: true, order });
 });
 
-// 4. Update Order Status (Pending, Processing, Shipped, Delivered, Cancelled)
-app.post("/api/orders/:id/status", (req, res) => {
+// 4. Update Order Status (Admin Only)
+app.post("/api/orders/:id/status", requireAdmin, (req, res) => {
   const { status, trackingCode, courierName } = req.body || {};
   if (!status) {
     return res.status(400).json({ success: false, message: "Status is required." });
@@ -2567,8 +2630,8 @@ function sanitizeProductDiskImages(product: any): any {
 
 // Obsolete endpoints removed to strictly enforce Supabase as the source of truth
 
-// 9. Admin Dashboard Summary Statistics (Zero Firestore Quota Reads!)
-app.get("/api/admin/summary", (req, res) => {
+// 9. Admin Dashboard Summary Statistics (Admin Only)
+app.get("/api/admin/summary", requireAdmin, (req, res) => {
   const orders = readOrders();
   const products = readProducts();
 

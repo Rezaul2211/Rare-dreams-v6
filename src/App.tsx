@@ -9,20 +9,19 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import Layout from './components/Layout';
 import ScrollToTop from './components/ScrollToTop';
 import Home from './pages/Home';
-import Account from './pages/Account';
-import OrderSuccess from './pages/OrderSuccess';
-import Login from './pages/Login';
-import ResetPassword from './pages/ResetPassword';
 import { Loader2 } from 'lucide-react';
 import { useAuthStore } from './store/useAuthStore';
 import { useStoreConfigStore } from './store/useStoreConfigStore';
-import { seedProductsIfEmpty } from './lib/seed';
 import { lazyWithRetry } from './utils/lazyWithRetry';
 import AdminNotificationListener from './components/AdminNotificationListener';
 import CustomerNotificationListener from './components/CustomerNotificationListener';
 import { initGoogleTagManager, initGoogleAnalytics4 } from './lib/gtm';
 
 // Lazy loaded routes with automatic retry to prevent dynamic import fetch errors
+const Account = lazyWithRetry(() => import('./pages/Account'));
+const OrderSuccess = lazyWithRetry(() => import('./pages/OrderSuccess'));
+const Login = lazyWithRetry(() => import('./pages/Login'));
+const ResetPassword = lazyWithRetry(() => import('./pages/ResetPassword'));
 const Shop = lazyWithRetry(() => import('./pages/Shop'));
 const ProductDetail = lazyWithRetry(() => import('./pages/ProductDetail'));
 const Cart = lazyWithRetry(() => import('./pages/Cart'));
@@ -63,7 +62,6 @@ function LegacyProductRedirect() {
 
 export default function App() {
   const initializeAuth = useAuthStore((state) => state.initialize);
-  const user = useAuthStore((state) => state.user);
   const config = useStoreConfigStore((state) => state.config);
   const fetchConfig = useStoreConfigStore((state) => state.fetchConfig);
 
@@ -94,12 +92,6 @@ export default function App() {
       initGoogleAnalytics4(config.googleAnalyticsId);
     }
   }, [config?.googleTagManagerId, config?.googleAnalyticsId]);
-
-  useEffect(() => {
-    if (user?.role === 'admin') {
-      seedProductsIfEmpty();
-    }
-  }, [user]);
 
   return (
     <ErrorBoundary>

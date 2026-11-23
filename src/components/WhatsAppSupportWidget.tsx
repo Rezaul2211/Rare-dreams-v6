@@ -15,7 +15,6 @@ import {
   MicOff
 } from 'lucide-react';
 import { useStoreConfigStore } from '../store/useStoreConfigStore';
-import { sendAiMessage } from '../services/aiService';
 
 interface ChatMsg {
   id: string;
@@ -192,7 +191,8 @@ export const WhatsAppSupportWidget = React.memo(function WhatsAppSupportWidget()
     setAiLoading(true);
 
     try {
-      // Uses aiService with a short thinking state timer and history
+      // Dynamically load aiService only when user uses the AI assistant
+      const { sendAiMessage } = await import('../services/aiService');
       const res = await sendAiMessage({ message: query, minThinkingMs: 100, history });
 
       const aiMsg: ChatMsg = {

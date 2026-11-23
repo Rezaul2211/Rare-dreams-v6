@@ -1,3 +1,20 @@
+export interface BannerSlide {
+  id: number;
+  image: string;
+  title: string;
+  titleAccent?: string;
+  subtitle: string;
+  link: string;
+  tag?: string;
+  theme?: 'dark' | 'pink' | 'olive' | 'light';
+  tagColor?: string;
+  titleColor?: string;
+  accentColor?: string;
+  subtitleColor?: string;
+  buttonBg?: string;
+  buttonText?: string;
+}
+
 export interface ProductSpecification {
   label: string;
   value: string;

@@ -2,10 +2,9 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../lib/supabase';
 import { Product } from '../types';
 import { safeLocalStorageGetItem, safeLocalStorageSetItem } from '../lib/safeStorage';
-import { BUNDLED_PUBLISHED_PRODUCTS } from '../data/bundledProducts';
 
 // Zero virtual products: Starter catalog strictly uses authentic uploaded products
-export const STARTER_CATALOG_PRODUCTS: Product[] = BUNDLED_PUBLISHED_PRODUCTS || [];
+export const STARTER_CATALOG_PRODUCTS: Product[] = [];
 
 // Strict filter function that eliminates all dummy / virtual sample products
 export function isRealUploadedProduct(p: any): boolean {
@@ -56,8 +55,8 @@ function extractColorStocks(p: any): Record<string, number> {
   return {};
 }
 
-// Shared in-memory state & subscriber bus initialized with authentic bundled products
-let inMemoryProducts: Product[] | null = BUNDLED_PUBLISHED_PRODUCTS.length > 0 ? [...BUNDLED_PUBLISHED_PRODUCTS] : null;
+// Shared in-memory state & subscriber bus
+let inMemoryProducts: Product[] | null = null;
 let lastFetchTimestamp = 0;
 let isFetchingInProgress = false;
 let pendingFetchPromise: Promise<Product[]> | null = null;
@@ -85,11 +84,6 @@ function loadFromLocalStorage(): Product[] | null {
     }
   } catch (err) {
     // ignore
-  }
-
-  // Fallback to authentic bundled products
-  if (BUNDLED_PUBLISHED_PRODUCTS && BUNDLED_PUBLISHED_PRODUCTS.length > 0) {
-    return [...BUNDLED_PUBLISHED_PRODUCTS];
   }
 
   return null;
@@ -227,17 +221,6 @@ export async function fetchSingleProduct(idOrCode: string): Promise<Product | nu
     }
   } catch (supaErr) {
     console.warn("[usePublishedProducts] Supabase single product fetch note:", supaErr);
-  }
-
-  // 3. Bundled fallback
-  if (BUNDLED_PUBLISHED_PRODUCTS && BUNDLED_PUBLISHED_PRODUCTS.length > 0) {
-    const match = BUNDLED_PUBLISHED_PRODUCTS.find(p => p.id === target || p.code === target || (p as any).sku === target);
-    if (match && isRealUploadedProduct(match)) {
-      return {
-        ...match,
-        createdAt: match.createdAt ? new Date(match.createdAt) : new Date(),
-      };
-    }
   }
 
   return null;

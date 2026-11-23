@@ -9,27 +9,13 @@ import {
 } from 'lucide-react';
 import { useStoreConfigStore, DEFAULT_STORE_CONFIG } from '../../store/useStoreConfigStore';
 import { useCategoryStore, CategoryItem } from '../../store/useCategoryStore';
-import { StoreConfig } from '../../types';
+import { StoreConfig, type BannerSlide } from '../../types';
+import { getAuthHeaders } from '../../lib/supabase';
 import { safeRandomUUID } from '../../lib/uuid';
 import { getSupabaseSetting, setSupabaseSetting } from '../../lib/supabaseDb';
 import { sanitizeBanners, sanitizeCategories, updateBootstrapCache } from '../../lib/siteBootstrap';
 
-export interface BannerSlide {
-  id: number;
-  image: string;
-  title: string;
-  titleAccent?: string;
-  subtitle: string;
-  link: string;
-  tag?: string;
-  theme?: 'dark' | 'pink' | 'olive' | 'light';
-  tagColor?: string;
-  titleColor?: string;
-  accentColor?: string;
-  subtitleColor?: string;
-  buttonBg?: string;
-  buttonText?: string;
-}
+export type { BannerSlide } from '../../types';
 
 export interface CategoryImageSetting {
   title: string;
@@ -299,14 +285,16 @@ export default function AdminSettings() {
       } catch {}
 
       // Immediately save to server site-settings so all devices and users see it immediately
-      fetch('/api/site-settings', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          config: { ...storeForm, logoUrl: url },
-          logoUrl: url
+      getAuthHeaders({ 'Content-Type': 'application/json' }).then((authHeaders) =>
+        fetch('/api/site-settings', {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify({
+            config: { ...storeForm, logoUrl: url },
+            logoUrl: url
+          })
         })
-      }).catch(err => console.warn("Notice saving logo to server:", err));
+      ).catch(err => console.warn("Notice saving logo to server:", err));
 
       await updateConfig({ ...storeForm, logoUrl: url });
     } catch (err) {
@@ -322,11 +310,13 @@ export default function AdminSettings() {
     } catch {}
 
     // Persist to server disk immediately
-    fetch('/api/site-settings/restore-logo', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ logoUrl: url }),
-    }).catch(() => {});
+    getAuthHeaders({ 'Content-Type': 'application/json' }).then((authHeaders) =>
+      fetch('/api/site-settings/restore-logo', {
+        method: 'POST',
+        headers: authHeaders,
+        body: JSON.stringify({ logoUrl: url }),
+      })
+    ).catch(() => {});
 
     updateConfig({ ...storeForm, logoUrl: url });
   };
@@ -390,9 +380,10 @@ export default function AdminSettings() {
     setSteadfastTestResult(null);
 
     try {
+      const authHeaders = await getAuthHeaders({ 'Content-Type': 'application/json' });
       const res = await fetch('/api/courier/steadfast/check-credentials', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders,
         body: JSON.stringify({
           apiKey: storeForm.steadfastApiKey,
           secretKey: storeForm.steadfastSecretKey
@@ -457,14 +448,15 @@ export default function AdminSettings() {
 
       // 4. Save everything to zero-quota permanent server disk (immune to Firestore quota limits!)
       try {
+        const authHeaders = await getAuthHeaders({ 'Content-Type': 'application/json' });
         await fetch('/api/site-settings', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: authHeaders,
           body: JSON.stringify({
             config: storeForm,
             logoUrl: storeForm.logoUrl,
-            banners,
-            categories
+            banners: cleanedBanners,
+            categories: cleanedCategories
           })
         });
       } catch (serverErr) {

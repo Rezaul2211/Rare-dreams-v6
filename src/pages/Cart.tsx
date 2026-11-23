@@ -60,7 +60,16 @@ export default function Cart() {
       <div className="flex flex-col lg:flex-row gap-8">
         {/* Cart Items List */}
         <div className="w-full lg:w-2/3 space-y-4">
-          {items.map((item) => (
+          {items.map((item) => {
+            const colorStock = item.selectedColor && item.colorStocks && typeof item.colorStocks[item.selectedColor] === 'number'
+              ? Math.max(0, Number(item.colorStocks[item.selectedColor]))
+              : null;
+            const maxStock = colorStock !== null
+              ? colorStock
+              : (typeof item.stockQuantity === 'number' && item.stockQuantity > 0 ? Math.floor(item.stockQuantity) : null);
+            const atMaxStock = maxStock !== null && maxStock > 0 && item.quantity >= maxStock;
+
+            return (
             <div 
               key={item.cartItemId} 
               className="bg-white rounded-2xl md:rounded-3xl p-4 sm:p-5 border border-neutral-200/80 shadow-xs hover:shadow-md transition-all flex flex-col sm:flex-row gap-4 sm:gap-6 items-start sm:items-center relative"
@@ -95,16 +104,24 @@ export default function Cart() {
 
                 <div className="mt-4 pt-3 border-t border-neutral-100 flex items-center justify-between">
                   {/* Quantity controls */}
-                  <div className="flex items-center border border-neutral-200 rounded-xl bg-neutral-50 overflow-hidden w-28 h-9 shadow-2xs">
-                    <button 
-                      onClick={() => updateQuantity(item.cartItemId, item.quantity - 1)}
-                      className="flex-1 flex justify-center items-center hover:bg-neutral-200 transition-colors font-bold text-neutral-700"
-                    >-</button>
-                    <span className="flex-1 text-center font-bold text-xs text-neutral-900">{item.quantity}</span>
-                    <button 
-                      onClick={() => updateQuantity(item.cartItemId, item.quantity + 1)}
-                      className="flex-1 flex justify-center items-center hover:bg-neutral-200 transition-colors font-bold text-neutral-700"
-                    >+</button>
+                  <div className="flex items-center gap-2">
+                    <div className="flex items-center border border-neutral-200 rounded-xl bg-neutral-50 overflow-hidden w-28 h-9 shadow-2xs">
+                      <button 
+                        onClick={() => updateQuantity(item.cartItemId, item.quantity - 1)}
+                        disabled={item.quantity <= 1}
+                        className="flex-1 flex justify-center items-center hover:bg-neutral-200 transition-colors font-bold text-neutral-700 disabled:opacity-40 disabled:cursor-not-allowed"
+                      >-</button>
+                      <span className="flex-1 text-center font-bold text-xs text-neutral-900">{item.quantity}</span>
+                      <button 
+                        onClick={() => updateQuantity(item.cartItemId, item.quantity + 1)}
+                        disabled={atMaxStock}
+                        title={atMaxStock ? `Max stock: ${maxStock}` : 'Increase quantity'}
+                        className="flex-1 flex justify-center items-center hover:bg-neutral-200 transition-colors font-bold text-neutral-700 disabled:opacity-40 disabled:cursor-not-allowed"
+                      >+</button>
+                    </div>
+                    {atMaxStock && (
+                      <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md">Max {maxStock}</span>
+                    )}
                   </div>
 
                   {/* Price */}
@@ -115,7 +132,8 @@ export default function Cart() {
                 </div>
               </div>
             </div>
-          ))}
+            );
+          })}
 
           {/* Delivery Policy Card */}
           <div className="bg-neutral-50 rounded-2xl md:rounded-3xl p-5 border border-neutral-200/80 shadow-2xs flex items-center gap-4">

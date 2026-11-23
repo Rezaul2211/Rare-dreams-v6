@@ -108,6 +108,16 @@ const COLLECTIONS_CONFIG: Record<string, CollectionMeta> = {
     subcategories: ['All', 'Boys', 'Girls', 'Footwear', 'Accessories'],
     defaultItemsCount: 32,
   },
+  footwear: {
+    title: "Footwear",
+    subtitle: "Step into comfort and style with our\npremium footwear collection.",
+    bannerBg: 'bg-gradient-to-r from-emerald-950 via-neutral-900 to-stone-900',
+    textColor: 'text-white',
+    badge: "PREMIUM FOOTWEAR",
+    badgeColor: "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30",
+    subcategories: ['All', 'Sneakers', 'Loafers', 'Formal Shoes', 'Sandals', 'Boots'],
+    defaultItemsCount: 36,
+  },
   accessories: {
     title: "Accessories",
     subtitle: "Complete your look with our\npremium accessories.",
@@ -125,7 +135,7 @@ const COLLECTIONS_CONFIG: Record<string, CollectionMeta> = {
     bannerBg: "bg-gradient-to-r from-neutral-950 via-neutral-900 to-stone-900 border border-neutral-800 text-white",
     textColor: "text-white",
     badgeColor: "bg-white/10 text-neutral-300 border border-white/15",
-    subcategories: ['All', 'Men', 'Women', 'Kids', 'Accessories'],
+    subcategories: ['All', 'Men', 'Women', 'Kids', 'Footwear'],
     defaultItemsCount: 50,
   }
 };
@@ -180,6 +190,7 @@ export default function Shop() {
     if (matchesCategoryGroup(c, 'men')) return 'men';
     if (matchesCategoryGroup(c, 'women')) return 'women';
     if (matchesCategoryGroup(c, 'kids')) return 'kids';
+    if (c.includes('foot') || c.includes('shoe') || c.includes('sandal') || c.includes('boot') || c.includes('loafer')) return 'footwear';
     if (matchesCategoryGroup(c, 'accessories')) return 'accessories';
     return 'all';
   }, [category, location.pathname, searchParams]);

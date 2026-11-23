@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { StoreConfig } from '../types';
+import { getAuthHeaders } from '../lib/supabase';
 import { safeLocalStorageGetItem, safeLocalStorageSetItem } from '../lib/safeStorage';
 import { getSupabaseSetting, setSupabaseSetting } from '../lib/supabaseDb';
 import { getPreloadedStoreConfig, sanitizeLegacyFallbackUrl, waitForSiteBootstrap } from '../lib/siteBootstrap';
@@ -145,9 +146,10 @@ export const useStoreConfigStore = create<StoreConfigState>((set, get) => ({
 
     // 1. Save to server disk
     try {
+      const authHeaders = await getAuthHeaders({ 'Content-Type': 'application/json' });
       const serverRes = await fetch('/api/site-settings', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders,
         body: JSON.stringify({ config: updated, logoUrl: updated.logoUrl }),
       });
       const serverData = await serverRes.json();

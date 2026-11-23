@@ -13,7 +13,7 @@ import {
   ShieldCheck,
   Zap
 } from 'lucide-react';
-import { supabase } from '../lib/supabase';
+import { supabase, getAuthHeaders } from '../lib/supabase';
 
 interface SteadfastBookingModalProps {
   isOpen: boolean;
@@ -113,11 +113,10 @@ export function SteadfastBookingModal({
         secretKey: storeConfig.steadfastSecretKey || undefined,
       };
 
+      const authHeaders = await getAuthHeaders({ 'Content-Type': 'application/json' });
       const response = await fetch('/api/courier/steadfast/create-order', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
+        headers: authHeaders,
         body: JSON.stringify(payload)
       });
 
@@ -130,17 +129,26 @@ export function SteadfastBookingModal({
       const consignmentId = data.consignment_id || data.consignment?.consignment_id || 'STDF-' + Date.now();
       const trackingCode = data.tracking_code || data.consignment?.tracking_code || String(consignmentId);
       const courierStatus = data.status || 'in_review';
+      const nextOrderStatus = order.status === 'Pending' || order.status === 'Confirmed' ? 'Processing' : order.status;
 
-      // 1. Update Firestore Order
+      // 1. Update Supabase Order (scoped by order.id with snake_case schema columns)
       await supabase.from('orders').update({
-        courierName: 'steadfast',
-        courierConsignmentId: consignmentId,
-        courierTrackingCode: trackingCode,
-        courierStatus: courierStatus,
-        courierBookedAt: new Date().toISOString(),
-        courierNote: note.trim(),
-        status: order.status === 'Pending' || order.status === 'Confirmed' ? 'Processing' : order.status
-      });
+        steadfast_consignment_id: String(consignmentId),
+        steadfast_tracking_code: String(trackingCode),
+        order_status: nextOrderStatus,
+        updated_at: new Date().toISOString()
+      }).eq('id', order.id);
+
+      // Sync to server disk engine as well
+      fetch(`/api/orders/${encodeURIComponent(order.id)}/status`, {
+        method: 'POST',
+        headers: authHeaders,
+        body: JSON.stringify({
+          status: nextOrderStatus,
+          trackingCode,
+          courierName: 'steadfast'
+        })
+      }).catch(() => {});
 
       // 2. Add in-app notification
       try {

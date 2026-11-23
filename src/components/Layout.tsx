@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import { createPortal } from 'react-dom';
-import { Link, Outlet, useNavigate, useLocation } from 'react-router-dom';
+import { Link, Outlet, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   ShoppingBag, 
@@ -27,10 +27,10 @@ import { useLanguageStore } from '../store/useLanguageStore';
 import { FlyToCartProvider, useFlyToCart } from '../context/FlyToCartContext';
 import { HeaderSearch } from './HeaderSearch';
 import Footer from './Footer';
-import WhatsAppSupportWidget from './WhatsAppSupportWidget';
-import PushNotificationPrompt from './PushNotificationPrompt';
 import Logo from './Logo';
 import PullToRefresh from './PullToRefresh';
+
+const WhatsAppSupportWidget = React.lazy(() => import('./WhatsAppSupportWidget'));
 
 // Navigation Subcategory Structure
 interface NavCategoryConfig {
@@ -592,10 +592,11 @@ function LayoutInner() {
       {!location.pathname.startsWith('/admin') && <Footer />}
 
       {/* Floating WhatsApp Support Widget (hidden on Admin pages) */}
-      {!location.pathname.startsWith('/admin') && <WhatsAppSupportWidget />}
-
-      {/* Background Push Notification Opt-in Prompt */}
-      {!location.pathname.startsWith('/admin') && <PushNotificationPrompt />}
+      {!location.pathname.startsWith('/admin') && (
+        <Suspense fallback={null}>
+          <WhatsAppSupportWidget />
+        </Suspense>
+      )}
 
       {/* Floating Lightweight Mobile Bottom Navigation (Always Visible on Mobile for Customers and Admin) */}
       {!location.pathname.startsWith('/checkout') && !location.pathname.startsWith('/product') && typeof document !== 'undefined' && document.body && createPortal(

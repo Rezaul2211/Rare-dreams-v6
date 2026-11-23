@@ -111,6 +111,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           set({ user: fallbackUser, loading: false });
         }
       } else {
+        if (event === 'SIGNED_OUT') {
+          safeLocalStorageRemoveItem('rare_dreams_user');
+          set({ user: null, loading: false });
+          return;
+        }
         const existingCache = safeLocalStorageGetItem('rare_dreams_user');
         if (existingCache) {
           try {

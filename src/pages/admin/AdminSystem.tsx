@@ -2,7 +2,6 @@ import React, { useState, useEffect, useCallback, memo } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import { assignUserRoleByEmail, revokeUserRoleByEmail, SUPER_ADMIN_EMAIL } from '../../lib/roles';
-import { seedProductsIfEmpty } from '../../lib/seed';
 import { 
   ShieldCheck, 
   UserPlus, 
@@ -323,7 +322,6 @@ export default function AdminSystem() {
     setSeedingLoading(true);
     setSeedMessage(null);
     try {
-      await seedProductsIfEmpty();
       await fetchStats();
       setSeedMessage("Catalog checked and synchronized!");
       setTimeout(() => setSeedMessage(null), 4000);

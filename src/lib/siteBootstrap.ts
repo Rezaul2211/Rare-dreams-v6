@@ -1,7 +1,6 @@
 import { supabase } from './supabase';
-import type { StoreConfig } from '../types';
+import type { BannerSlide, StoreConfig } from '../types';
 import type { CategoryItem } from '../store/useCategoryStore';
-import type { BannerSlide } from '../pages/admin/AdminSettings';
 import { safeLocalStorageGetItem, safeLocalStorageSetItem } from './safeStorage';
 
 export interface PreloadedSiteData {

@@ -343,17 +343,6 @@ export default function Checkout() {
         createdAt: new Date().toISOString(),
       };
 
-      setIsOrderPlaced(true);
-
-      // Automatically deduct stock for each purchased product & color variant
-      for (const item of sanitizedProducts) {
-        if (item.id) {
-          deductProductStock(item.id, item.selectedColor, item.quantity).catch(stockErr => {
-            console.warn('[Checkout] Stock deduction note:', stockErr);
-          });
-        }
-      }
-
       // 1. Primary Zero-Quota Save: Write directly to Server Permanent Disk Engine
       let serverSaveSuccess = false;
       try {
@@ -362,18 +351,21 @@ export default function Checkout() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(orderData)
         });
-        const srvJson = await srvRes.json();
-        if (srvJson?.success) {
-          serverSaveSuccess = true;
-          console.log('[Checkout] Order successfully recorded to server engine:', srvJson.orderId);
+        if (srvRes.ok) {
+          const srvJson = await srvRes.json();
+          if (srvJson?.success) {
+            serverSaveSuccess = true;
+            console.log('[Checkout] Order successfully recorded to server engine:', srvJson.orderId);
+          }
         }
       } catch (srvErr) {
         console.warn('[Checkout] Notice on direct server order save:', srvErr);
       }
 
       // 2. Supabase Cloud Database Order Sync (Fast & Unlimited)
+      let supabaseSaveSuccess = false;
       try {
-        await supabase.from('orders').upsert({
+        const { error: supaErr } = await supabase.from('orders').upsert({
           id: orderId,
           order_number: orderId,
           customer_name: formData.name.trim(),
@@ -388,14 +380,34 @@ export default function Checkout() {
           total: Number(total) || 0,
           payment_method: formData.paymentMethod || 'cod',
           payment_status: 'pending',
-          order_status: 'pending',
+          order_status: 'Pending',
           source: 'website',
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         });
-        console.log('[Checkout] Order synced to Supabase PostgreSQL successfully!');
+        if (supaErr) {
+          console.warn('[Checkout] Supabase order sync error:', supaErr.message);
+        } else {
+          supabaseSaveSuccess = true;
+          console.log('[Checkout] Order synced to Supabase PostgreSQL successfully!');
+        }
       } catch (supaErr) {
         console.warn('[Checkout] Supabase order sync note:', supaErr);
+      }
+
+      if (!serverSaveSuccess && !supabaseSaveSuccess) {
+        throw new Error('অর্ডার ডাটাবেজে সংরক্ষণ করা যায়নি। অনুগ্রহ করে ইন্টারনেট সংযোগ পরীক্ষা করে পুনরায় চেষ্টা করুন।');
+      }
+
+      setIsOrderPlaced(true);
+
+      // Automatically deduct stock for each purchased product & color variant
+      for (const item of sanitizedProducts) {
+        if (item.id) {
+          deductProductStock(item.id, item.selectedColor, item.quantity).catch(stockErr => {
+            console.warn('[Checkout] Stock deduction note:', stockErr);
+          });
+        }
       }
 
       // 3. Multi-Admin Background Push Dispatch (Direct WebPush Trigger)

@@ -17,6 +17,7 @@ import {
   Check
 } from 'lucide-react';
 import { useAuthStore } from '../../store/useAuthStore';
+import { getAuthHeaders } from '../../lib/supabase';
 import { 
   isPushSupported, 
   getNotificationPermission, 
@@ -72,7 +73,8 @@ export default function AdminPushNotifications() {
 
     // 2. Fallback to server endpoint
     try {
-      const res = await fetch('/api/push/subscribers-count');
+      const authHeaders = await getAuthHeaders();
+      const res = await fetch('/api/push/subscribers-count', { headers: authHeaders });
       if (res.ok) {
         const data = await res.json();
         setSubscribers({
