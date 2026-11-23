@@ -52,7 +52,7 @@ export const SEO: React.FC<SEOProps> = ({
 
   const finalDescription = description || config.metaDescription || 'Shop exclusive, premium kids apparel, footwear, and fashion collections at Rare Dreams. 100% genuine fabrics, fast cash on delivery nationwide.';
   
-  const finalImage = image || config.ogImage || 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?q=80&w=1200&auto=format&fit=crop';
+  const finalImage = image || config.ogImage || '/brand_logos/rare_dreams_icon.png';
   
   const currentUrl = url || (typeof window !== 'undefined' ? window.location.href : '');
 
@@ -154,7 +154,7 @@ export const SEO: React.FC<SEOProps> = ({
         "url": `${currentUrl.split('/')[0]}//${currentUrl.split('/')[2]}/`,
         "logo": {
           "@type": "ImageObject",
-          "url": config.ogImage || "https://images.unsplash.com/photo-1441986300917-64674bd600d8?q=80&w=800&auto=format&fit=crop"
+          "url": config.ogImage || "/brand_logos/rare_dreams_icon.png"
         },
         "contactPoint": {
           "@type": "ContactPoint",

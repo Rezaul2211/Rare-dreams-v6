@@ -81,7 +81,7 @@ export const FlyToCartProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       }
 
       const flyId = 'fly_' + Date.now() + '_' + Math.random();
-      const productImage = product.images?.[0] || 'https://images.unsplash.com/photo-1523381210434-271e8be1f52b?w=200';
+      const productImage = product.images?.[0] || '/brand_logos/rare_dreams_icon.png';
 
       setFlyingItems((prev) => [
         ...prev,

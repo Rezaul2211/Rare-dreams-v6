@@ -640,11 +640,17 @@ export default function AdminDashboard() {
                   className="flex items-center justify-between p-2.5 sm:p-3 rounded-xl border border-neutral-100 hover:bg-neutral-50/80 transition-colors"
                 >
                   <div className="flex items-center space-x-2.5 min-w-0">
-                    <img 
-                      src={ord.avatar || ord.items?.[0]?.image || `https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=120&auto=format&fit=crop`} 
-                      alt={ord.customerName || ord.name || 'Customer'} 
-                      className="w-9 h-9 rounded-full object-cover shrink-0 border border-neutral-200/60"
-                    />
+                    {ord.avatar || ord.items?.[0]?.image ? (
+                      <img 
+                        src={ord.avatar || ord.items?.[0]?.image} 
+                        alt={ord.customerName || ord.name || 'Customer'} 
+                        className="w-9 h-9 rounded-full object-cover shrink-0 border border-neutral-200/60"
+                      />
+                    ) : (
+                      <div className="w-9 h-9 rounded-full bg-neutral-200 text-neutral-700 font-bold text-xs flex items-center justify-center shrink-0 border border-neutral-200/60">
+                        {(ord.customerName || ord.name || 'C').charAt(0).toUpperCase()}
+                      </div>
+                    )}
                     <div className="min-w-0">
                       <p className="text-xs font-bold text-neutral-900 leading-tight">
                         #{String(ord.id || '').slice(0, 8) || 'ORDER'}

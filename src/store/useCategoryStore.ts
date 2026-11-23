@@ -1,6 +1,12 @@
 import { create } from 'zustand';
-import { safeLocalStorageGetItem, safeLocalStorageSetItem } from '../lib/safeStorage';
+import { safeLocalStorageSetItem } from '../lib/safeStorage';
 import { getSupabaseSetting, setSupabaseSetting } from '../lib/supabaseDb';
+import {
+  getPreloadedCategories,
+  sanitizeCategories,
+  updateBootstrapCache,
+  waitForSiteBootstrap,
+} from '../lib/siteBootstrap';
 
 export interface CategoryItem {
   id?: string;
@@ -11,42 +17,37 @@ export interface CategoryItem {
   description?: string;
 }
 
-export const DEFAULT_CATEGORY_BANNERS: Record<string, string> = {
-  Men: 'https://images.unsplash.com/photo-1617137984095-74e4e5e3613f?q=80&w=1600&auto=format&fit=crop',
-  Women: 'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?q=80&w=1600&auto=format&fit=crop',
-  Kids: 'https://images.unsplash.com/photo-1622290291468-a28f7a7dc6a8?q=80&w=1600&auto=format&fit=crop',
-  Footwear: 'https://images.unsplash.com/photo-1556906781-9a412961c28c?q=80&w=1600&auto=format&fit=crop'
-};
+export const DEFAULT_CATEGORY_BANNERS: Record<string, string> = {};
 
 export const DEFAULT_CATEGORIES: CategoryItem[] = [
   {
     id: 'men',
-    title: "Men",
-    link: "/category/Men",
-    image: 'https://images.unsplash.com/photo-1507679799987-c73779587ccf?q=80&w=800&auto=format&fit=crop',
-    bannerImage: DEFAULT_CATEGORY_BANNERS.Men
+    title: 'Men',
+    link: '/category/Men',
+    image: '',
+    bannerImage: '',
   },
   {
     id: 'women',
-    title: "Women",
-    link: "/category/Women",
-    image: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=800&auto=format&fit=crop',
-    bannerImage: DEFAULT_CATEGORY_BANNERS.Women
+    title: 'Women',
+    link: '/category/Women',
+    image: '',
+    bannerImage: '',
   },
   {
     id: 'kids',
     title: 'Kids',
     link: '/category/Kids',
-    image: 'https://images.unsplash.com/photo-1519457431-44ccd64a579b?q=80&w=800&auto=format&fit=crop',
-    bannerImage: DEFAULT_CATEGORY_BANNERS.Kids
+    image: '',
+    bannerImage: '',
   },
   {
     id: 'footwear',
     title: 'Footwear',
     link: '/category/Footwear',
-    image: 'https://images.unsplash.com/photo-1549298916-b41d501d3772?q=80&w=800&auto=format&fit=crop',
-    bannerImage: DEFAULT_CATEGORY_BANNERS.Footwear
-  }
+    image: '',
+    bannerImage: '',
+  },
 ];
 
 export function normalizeCategoryTitle(title: string): string {
@@ -69,12 +70,12 @@ export function sortCategoriesByStandardOrder(list: CategoryItem[]): CategoryIte
   };
 
   return [...list]
-    .map(item => {
+    .map((item) => {
       const norm = normalizeCategoryTitle(item.title);
       return {
         ...item,
         title: norm,
-        bannerImage: item.bannerImage || DEFAULT_CATEGORY_BANNERS[norm] || ''
+        bannerImage: item.bannerImage || '',
       };
     })
     .sort((a, b) => getOrderIndex(a.title) - getOrderIndex(b.title));
@@ -83,6 +84,7 @@ export function sortCategoriesByStandardOrder(list: CategoryItem[]): CategoryIte
 interface CategoryState {
   categories: CategoryItem[];
   loading: boolean;
+  hasLoadedRemote: boolean;
   fetchCategories: () => void;
   saveCategories: (categories: CategoryItem[]) => Promise<void>;
   addCategory: (category: Omit<CategoryItem, 'id'>) => Promise<void>;
@@ -92,59 +94,72 @@ interface CategoryState {
 }
 
 export const useCategoryStore = create<CategoryState>((set, get) => {
-  const getInitialCategories = () => {
-    try {
-      const cached = safeLocalStorageGetItem('rare_dreams_categories');
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return sortCategoriesByStandardOrder(parsed);
-        }
-      }
-    } catch {}
-    return sortCategoriesByStandardOrder(DEFAULT_CATEGORIES);
-  };
+  const preloaded = getPreloadedCategories();
+  const initialCategories = preloaded && preloaded.length > 0
+    ? sortCategoriesByStandardOrder(preloaded)
+    : sortCategoriesByStandardOrder(DEFAULT_CATEGORIES);
 
   return {
-    categories: getInitialCategories(),
-    loading: false,
+    categories: initialCategories,
+    loading: !(preloaded && preloaded.length > 0),
+    hasLoadedRemote: Boolean(preloaded && preloaded.length > 0),
     fetchCategories: () => {
-      // 1. Fetch from Supabase
-      getSupabaseSetting<{ list: CategoryItem[] }>('categories', { list: [] })
-        .then((data) => {
-          if (data?.list && Array.isArray(data.list) && data.list.length > 0) {
-            const sorted = sortCategoriesByStandardOrder(data.list);
-            set({ categories: sorted, loading: false });
+      waitForSiteBootstrap()
+        .then(async (boot) => {
+          if (boot.categories && boot.categories.length > 0) {
+            const sorted = sortCategoriesByStandardOrder(sanitizeCategories(boot.categories));
+            set({ categories: sorted, loading: false, hasLoadedRemote: true });
             safeLocalStorageSetItem('rare_dreams_categories', JSON.stringify(sorted));
+            return;
+          }
+
+          // Direct Supabase query if bootstrap didn't yield categories
+          const data = await getSupabaseSetting<{ list: CategoryItem[] }>('categories', { list: [] });
+          if (data?.list && Array.isArray(data.list) && data.list.length > 0) {
+            const sorted = sortCategoriesByStandardOrder(sanitizeCategories(data.list));
+            set({ categories: sorted, loading: false, hasLoadedRemote: true });
+            safeLocalStorageSetItem('rare_dreams_categories', JSON.stringify(sorted));
+            updateBootstrapCache({ categories: sorted });
           } else {
-            const current = get().categories;
-            if (!current || current.length === 0) {
-              set({ categories: sortCategoriesByStandardOrder(DEFAULT_CATEGORIES), loading: false });
-            } else {
-              set({ loading: false });
+            // Optional server API fallback for Node hosting
+            try {
+              const res = await fetch('/api/site-settings');
+              const serverData = await res.json();
+              if (serverData?.success && Array.isArray(serverData.categories) && serverData.categories.length > 0) {
+                const sorted = sortCategoriesByStandardOrder(sanitizeCategories(serverData.categories));
+                set({ categories: sorted, loading: false, hasLoadedRemote: true });
+                safeLocalStorageSetItem('rare_dreams_categories', JSON.stringify(sorted));
+                updateBootstrapCache({ categories: sorted });
+                return;
+              }
+            } catch {
+              // ignore when on static hosting
             }
+            set({ loading: false, hasLoadedRemote: true });
           }
         })
         .catch(() => {
-          set({ loading: false });
+          set({ loading: false, hasLoadedRemote: true });
         });
     },
     setCategoriesFromHomepage: (cats: CategoryItem[]) => {
       if (Array.isArray(cats) && cats.length > 0) {
-        const sorted = sortCategoriesByStandardOrder(cats);
-        set({ categories: sorted, loading: false });
+        const sorted = sortCategoriesByStandardOrder(sanitizeCategories(cats));
+        set({ categories: sorted, loading: false, hasLoadedRemote: true });
         safeLocalStorageSetItem('rare_dreams_categories', JSON.stringify(sorted));
+        updateBootstrapCache({ categories: sorted });
       }
     },
     saveCategories: async (newCategories: CategoryItem[]) => {
-      const sorted = sortCategoriesByStandardOrder(newCategories);
-      set({ categories: sorted });
+      const sorted = sortCategoriesByStandardOrder(sanitizeCategories(newCategories));
+      set({ categories: sorted, loading: false, hasLoadedRemote: true });
       safeLocalStorageSetItem('rare_dreams_categories', JSON.stringify(sorted));
-      
+      updateBootstrapCache({ categories: sorted });
+
       try {
         await setSupabaseSetting('categories', { list: sorted });
       } catch (error) {
-        console.warn("Error saving categories to Supabase:", error);
+        console.warn('Error saving categories to Supabase:', error);
       }
     },
     addCategory: async (newCat: Omit<CategoryItem, 'id'>) => {
@@ -153,9 +168,9 @@ export const useCategoryStore = create<CategoryState>((set, get) => {
         id: crypto.randomUUID(),
         title: newCat.title,
         link: newCat.link || `/category/${encodeURIComponent(newCat.title)}`,
-        image: newCat.image || 'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?q=80&w=800&auto=format&fit=crop',
+        image: newCat.image || '',
         bannerImage: newCat.bannerImage || '',
-        description: newCat.description || ''
+        description: newCat.description || '',
       };
       const updated = [...current, catItem];
       await get().saveCategories(updated);
@@ -176,7 +191,8 @@ export const useCategoryStore = create<CategoryState>((set, get) => {
         current.splice(index, 1);
         await get().saveCategories(current);
       }
-    }
+    },
   };
 });
+
 

@@ -12,6 +12,7 @@ import { useCategoryStore, CategoryItem } from '../../store/useCategoryStore';
 import { StoreConfig } from '../../types';
 import { safeRandomUUID } from '../../lib/uuid';
 import { getSupabaseSetting, setSupabaseSetting } from '../../lib/supabaseDb';
+import { sanitizeBanners, sanitizeCategories, updateBootstrapCache } from '../../lib/siteBootstrap';
 
 export interface BannerSlide {
   id: number;
@@ -39,7 +40,7 @@ export interface CategoryImageSetting {
 export const DEFAULT_HERO_SLIDES: BannerSlide[] = [
   {
     id: 1,
-    image: 'https://images.unsplash.com/photo-1516257984-b1b4d707412e?q=80&w=1200&q=70&auto=format&fit=crop',
+    image: '',
     tag: 'NEW ARRIVALS',
     title: 'Timeless Luxury',
     titleAccent: '',
@@ -55,7 +56,7 @@ export const DEFAULT_HERO_SLIDES: BannerSlide[] = [
   },
   {
     id: 2,
-    image: 'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?q=80&w=1200&q=70&auto=format&fit=crop',
+    image: '',
     tag: 'EXCLUSIVE COLLECTION',
     title: 'Elegance Redefined',
     titleAccent: '',
@@ -71,12 +72,12 @@ export const DEFAULT_HERO_SLIDES: BannerSlide[] = [
   },
   {
     id: 3,
-    image: 'https://images.unsplash.com/photo-1584917865442-de89df76afd3?q=80&w=1200&q=70&auto=format&fit=crop',
+    image: '',
     tag: 'PREMIUM ACCESSORIES',
     title: 'The Signature Touch',
     titleAccent: '',
     subtitle: 'Distinctive details crafted to complete your look.',
-    link: '/category/Accessories',
+    link: '/category/Footwear',
     theme: 'pink',
     tagColor: '#B76E79',
     titleColor: '#1C1917',
@@ -91,22 +92,22 @@ export const DEFAULT_CATEGORIES: CategoryImageSetting[] = [
   {
     title: 'Men',
     link: '/category/Men',
-    image: 'https://images.unsplash.com/photo-1507679799987-c73779587ccf?q=80&w=400&q=60&auto=format&fit=crop'
+    image: ''
   },
   {
     title: 'Women',
     link: '/category/Women',
-    image: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=400&q=60&auto=format&fit=crop'
+    image: ''
   },
   {
     title: 'Kids',
     link: '/category/Kids',
-    image: 'https://images.unsplash.com/photo-1519457431-44ccd64a579b?q=80&w=400&q=60&auto=format&fit=crop'
+    image: ''
   },
   {
-    title: 'Accessories',
-    link: '/category/Accessories',
-    image: 'https://images.unsplash.com/photo-1548036328-c9fa89d128fa?q=80&w=400&q=60&auto=format&fit=crop'
+    title: 'Footwear',
+    link: '/category/Footwear',
+    image: ''
   }
 ];
 
@@ -224,7 +225,8 @@ export default function AdminSettings() {
       id: safeRandomUUID(),
       title,
       link: `/category/${encodeURIComponent(title)}`,
-      image: 'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?q=80&w=400&q=60&auto=format&fit=crop'
+      image: '',
+      bannerImage: ''
     };
     setCategories(prev => [...prev, newCat]);
   };
@@ -340,31 +342,35 @@ export default function AdminSettings() {
   };
 
   const handleResetCategories = () => {
-    if (confirm("Reset categories to standard 4 clean categories (Men, Women, Kids, Accessories)? Old custom categories will be cleared.")) {
+    if (confirm("Reset categories to standard 4 clean categories (Men, Women, Kids, Footwear)? Old custom categories will be cleared.")) {
       const standard: CategoryItem[] = [
         {
           id: 'men',
           title: 'Men',
           link: '/category/Men',
-          image: 'https://images.unsplash.com/photo-1507679799987-c73779587ccf?q=80&w=400&q=60&auto=format&fit=crop'
+          image: '',
+          bannerImage: ''
         },
         {
           id: 'women',
           title: 'Women',
           link: '/category/Women',
-          image: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=400&q=60&auto=format&fit=crop'
+          image: '',
+          bannerImage: ''
         },
         {
           id: 'kids',
           title: 'Kids',
           link: '/category/Kids',
-          image: 'https://images.unsplash.com/photo-1519457431-44ccd64a579b?q=80&w=400&q=60&auto=format&fit=crop'
+          image: '',
+          bannerImage: ''
         },
         {
-          id: 'accessories',
-          title: 'Accessories',
-          link: '/category/Accessories',
-          image: 'https://images.unsplash.com/photo-1548036328-c9fa89d128fa?q=80&w=400&q=60&auto=format&fit=crop'
+          id: 'footwear',
+          title: 'Footwear',
+          link: '/category/Footwear',
+          image: '',
+          bannerImage: ''
         }
       ];
       setCategories(standard);
@@ -431,17 +437,20 @@ export default function AdminSettings() {
       }
 
       // 2. Save Category Store
+      const cleanedCategories = sanitizeCategories(categories);
       try {
-        localStorage.setItem('rare_dreams_categories', JSON.stringify(categories));
-        await saveCategories(categories);
+        localStorage.setItem('rare_dreams_categories', JSON.stringify(cleanedCategories));
+        await saveCategories(cleanedCategories);
       } catch (catErr) {
         console.error("Error saving categories:", catErr);
       }
 
       // 3. Save Homepage Banners to Supabase & LocalStorage
+      const cleanedBanners = sanitizeBanners(banners);
       try {
-        localStorage.setItem('rare_dreams_hero_slides', JSON.stringify(banners));
-        await setSupabaseSetting('homepage_banners', { list: banners });
+        localStorage.setItem('rare_dreams_hero_slides', JSON.stringify(cleanedBanners));
+        updateBootstrapCache({ banners: cleanedBanners, categories: cleanedCategories });
+        await setSupabaseSetting('homepage_banners', { list: cleanedBanners });
       } catch (hpErr) {
         console.warn("Error saving homepage banners:", hpErr);
       }
@@ -766,11 +775,17 @@ export default function AdminSettings() {
 
               {/* Image Preview Box */}
               <div className="relative aspect-[16/9] rounded-xl overflow-hidden bg-neutral-200 border border-neutral-300">
-                <img 
-                  src={banner.image || 'https://via.placeholder.com/600x300'} 
-                  alt={banner.title}
-                  className="w-full h-full object-cover"
-                />
+                {banner.image ? (
+                  <img 
+                    src={banner.image} 
+                    alt={banner.title}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center text-[10px] font-bold text-neutral-400 uppercase tracking-wider bg-neutral-100">
+                    No Image Configured
+                  </div>
+                )}
               </div>
 
               {/* File Upload Button */}
@@ -947,11 +962,17 @@ export default function AdminSettings() {
                   Category Card Thumbnail (Top Categories)
                 </label>
                 <div className="relative aspect-[4/3] rounded-xl overflow-hidden bg-neutral-200 border border-neutral-300">
-                  <img 
-                    src={cat.image || 'https://via.placeholder.com/400x300'} 
-                    alt={cat.title}
-                    className="w-full h-full object-cover"
-                  />
+                  {cat.image ? (
+                    <img 
+                      src={cat.image} 
+                      alt={cat.title}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-[10px] font-bold text-neutral-400 uppercase tracking-wider bg-neutral-100">
+                      {cat.title}
+                    </div>
+                  )}
                   {uploadingIndex?.type === 'category' && uploadingIndex?.index === index && (
                     <div className="absolute inset-0 bg-black/60 flex items-center justify-center text-white text-xs font-bold gap-1.5">
                       <RefreshCw size={14} className="animate-spin" /> Uploading...

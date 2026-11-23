@@ -18,13 +18,20 @@ import { Product } from '../types';
 import { ProductCard } from '../components/ProductCard';
 import { CompactProductCard } from '../components/CompactProductCard';
 import { ProductSkeleton } from '../components/ProductSkeleton';
-import { DEFAULT_HERO_SLIDES, BannerSlide } from './admin/AdminSettings';
-import { useCategoryStore, DEFAULT_CATEGORY_BANNERS, normalizeCategoryTitle, sortCategoriesByStandardOrder } from '../store/useCategoryStore';
+import { BannerSlide } from './admin/AdminSettings';
+import { useCategoryStore, normalizeCategoryTitle, sortCategoriesByStandardOrder } from '../store/useCategoryStore';
 import { useLanguageStore, translateCategory } from '../store/useLanguageStore';
 import SEO from '../components/SEO';
 import { usePublishedProducts } from '../hooks/usePublishedProducts';
 import { matchesCategoryGroup } from '../utils/productUtils';
 import { getSupabaseSetting } from '../lib/supabaseDb';
+import {
+  getPreloadedBanners,
+  preloadImageUrls,
+  sanitizeBanners,
+  updateBootstrapCache,
+  waitForSiteBootstrap,
+} from '../lib/siteBootstrap';
 
 // Zero dummy showcases: Only real user-uploaded products are displayed
 const MEN_SHOWCASE: Product[] = [];
@@ -47,8 +54,14 @@ const CategoryProductSection = React.memo(function CategoryProductSection({
   products, 
   loading 
 }: CategoryProductSectionProps) {
+  const [bannerError, setBannerError] = useState(false);
+
   // Mobile: 2 columns * 3 rows = exactly 6 products (No horizontal sliding)
   const displayProducts = useMemo(() => products.slice(0, 6), [products]);
+
+  useEffect(() => {
+    setBannerError(false);
+  }, [bannerImage]);
 
   // If loading has finished and no real products exist for this section, do not render empty section
   if (!loading && displayProducts.length === 0) {
@@ -57,8 +70,8 @@ const CategoryProductSection = React.memo(function CategoryProductSection({
 
   return (
     <section className="space-y-2.5 sm:space-y-3.5">
-      {/* Category-Specific Banner (Fully Clickable Link, Natural Soft Corner Radius rounded-md sm:rounded-lg) */}
-      {bannerImage && (
+      {/* Category-Specific Banner (Genuine uploaded banner only, no fallback photo) */}
+      {bannerImage && !bannerError && (
         <Link
           to={link}
           aria-label={`Browse ${title}`}
@@ -68,6 +81,8 @@ const CategoryProductSection = React.memo(function CategoryProductSection({
             src={bannerImage}
             alt={`${title} Banner`}
             loading="lazy"
+            decoding="async"
+            onError={() => setBannerError(true)}
             className="w-full h-auto block object-cover rounded-md sm:rounded-lg group-hover:scale-[1.008] transition-transform duration-500"
           />
         </Link>
@@ -233,18 +248,43 @@ TrendingAutoStrip.displayName = 'TrendingAutoStrip';
 
 interface HeroCarouselProps {
   slides: BannerSlide[];
+  loading?: boolean;
 }
 
-const HeroCarousel = React.memo(({ slides }: HeroCarouselProps) => {
+const HeroCarousel = React.memo(({ slides, loading }: HeroCarouselProps) => {
   const [currentSlide, setCurrentSlide] = useState(0);
+  const [failedSlides, setFailedSlides] = useState<Record<number, boolean>>({});
+
+  const visibleSlides = useMemo(
+    () => slides.filter((s) => Boolean(s?.image && s.image.trim().length > 0)),
+    [slides]
+  );
 
   useEffect(() => {
-    if (slides.length <= 1) return;
+    if (visibleSlides.length <= 1) return;
     const timer = setInterval(() => {
-      setCurrentSlide((prev) => (prev + 1) % slides.length);
+      setCurrentSlide((prev) => (prev + 1) % visibleSlides.length);
     }, 6000);
     return () => clearInterval(timer);
-  }, [slides.length]);
+  }, [visibleSlides.length]);
+
+  useEffect(() => {
+    if (currentSlide >= visibleSlides.length && visibleSlides.length > 0) {
+      setCurrentSlide(0);
+    }
+  }, [currentSlide, visibleSlides.length]);
+
+  if (visibleSlides.length === 0) {
+    if (loading) {
+      return (
+        <section
+          aria-label="Hero Carousel"
+          className="relative w-full max-w-full md:max-w-4xl lg:max-w-5xl xl:max-w-6xl mx-auto rounded-md sm:rounded-lg overflow-hidden bg-neutral-100 aspect-[1376/768]"
+        />
+      );
+    }
+    return null;
+  }
 
   return (
     <section 
@@ -252,8 +292,9 @@ const HeroCarousel = React.memo(({ slides }: HeroCarouselProps) => {
       className="relative w-full max-w-full md:max-w-4xl lg:max-w-5xl xl:max-w-6xl mx-auto rounded-md sm:rounded-lg overflow-hidden bg-neutral-100 shadow-2xs"
     >
       <div className="relative w-full">
-        {slides.map((slide, index) => {
+        {visibleSlides.map((slide, index) => {
           const isActive = index === currentSlide;
+          const isFailed = Boolean(failedSlides[index]);
           return (
             <div
               key={slide.id || index}
@@ -264,15 +305,25 @@ const HeroCarousel = React.memo(({ slides }: HeroCarouselProps) => {
               }`}
             >
               <Link to={slide.link || '/shop'} className="block w-full relative cursor-pointer group">
-                <img
-                  src={slide.image || undefined}
-                  alt={slide.title || 'Banner'}
-                  loading={index === 0 ? "eager" : "lazy"}
-                  decoding="async"
-                  width={1376}
-                  height={768}
-                  className="w-full h-auto block rounded-md sm:rounded-lg"
-                />
+                {!isFailed ? (
+                  <img
+                    src={slide.image}
+                    alt={slide.title || 'Banner'}
+                    loading={index === 0 ? "eager" : "lazy"}
+                    fetchPriority={index === 0 ? "high" : "auto"}
+                    decoding={index === 0 ? "sync" : "async"}
+                    width={1376}
+                    height={768}
+                    onError={() => setFailedSlides((prev) => ({ ...prev, [index]: true }))}
+                    className="w-full h-auto block rounded-md sm:rounded-lg"
+                  />
+                ) : (
+                  <div className="w-full aspect-[1376/768] bg-neutral-100 rounded-md sm:rounded-lg flex items-center justify-center">
+                    <span className="text-xs font-bold uppercase tracking-wider text-neutral-400">
+                      {slide.title || 'Rare Dreams'}
+                    </span>
+                  </div>
+                )}
                 <div className="absolute bottom-3 left-3 sm:bottom-6 sm:left-8 z-20">
                   <span
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-5 sm:py-2.5 rounded-full text-[11px] sm:text-xs md:text-sm font-bold bg-neutral-950/90 hover:bg-neutral-950 text-white active:scale-95 transition-all shadow-md backdrop-blur-xs group-hover:scale-105"
@@ -288,88 +339,105 @@ const HeroCarousel = React.memo(({ slides }: HeroCarouselProps) => {
       </div>
 
       {/* Hero Slider Pagination Dots */}
-      <div className="absolute bottom-2 sm:bottom-3.5 left-1/2 -translate-x-1/2 z-30 flex items-center space-x-1.5">
-        {slides.map((_, idx) => (
-          <button
-            key={idx}
-            onClick={() => setCurrentSlide(idx)}
-            aria-label={`Go to slide ${idx + 1}`}
-            className={`transition-all duration-300 rounded-full cursor-pointer ${
-              currentSlide === idx
-                ? 'w-4 h-1 bg-neutral-900 shadow-xs'
-                : 'w-1 h-1 bg-neutral-400/60 hover:bg-neutral-600'
-            }`}
-          />
-        ))}
-      </div>
+      {visibleSlides.length > 1 && (
+        <div className="absolute bottom-2 sm:bottom-3.5 left-1/2 -translate-x-1/2 z-30 flex items-center space-x-1.5">
+          {visibleSlides.map((_, idx) => (
+            <button
+              key={idx}
+              onClick={() => setCurrentSlide(idx)}
+              aria-label={`Go to slide ${idx + 1}`}
+              className={`transition-all duration-300 rounded-full cursor-pointer ${
+                currentSlide === idx
+                  ? 'w-4 h-1 bg-neutral-900 shadow-xs'
+                  : 'w-1 h-1 bg-neutral-400/60 hover:bg-neutral-600'
+              }`}
+            />
+          ))}
+        </div>
+      )}
     </section>
   );
 });
 HeroCarousel.displayName = 'HeroCarousel';
 
 export default function Home() {
-  // Read instantly from localStorage cache to prevent any 1-second delay / old image flash on initial load
-  const [heroSlides, setHeroSlides] = useState<BannerSlide[]>(() => {
-    try {
-      const cached = localStorage.getItem('rare_dreams_hero_slides');
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-    } catch {
-      // ignore
-    }
-    return DEFAULT_HERO_SLIDES;
+  // Initialize strictly from pre-boot cache or localStorage — never show Unsplash fallback slides
+  const [heroSlides, setHeroSlides] = useState<BannerSlide[]>(() => getPreloadedBanners() || []);
+  const [bannersLoading, setBannersLoading] = useState<boolean>(() => {
+    const pre = getPreloadedBanners();
+    return !(pre && pre.length > 0);
   });
+  const [failedCategoryImages, setFailedCategoryImages] = useState<Record<string, boolean>>({});
 
-  const { categories: storeCategories, setCategoriesFromHomepage } = useCategoryStore();
+  const { categories: storeCategories, hasLoadedRemote: categoriesLoaded, setCategoriesFromHomepage } = useCategoryStore();
   const { language } = useLanguageStore();
   const { products: allProducts, loading } = usePublishedProducts();
 
-  // Fetch Homepage Customization Settings from Supabase & Server
+  // Fetch Homepage Customization Settings immediately via pre-boot promise, Supabase & server fallback
   useEffect(() => {
     let isMounted = true;
 
-    // 1. Fetch from Supabase site_settings
-    getSupabaseSetting<{ list: BannerSlide[] }>('homepage_banners', { list: [] })
-      .then((data) => {
+    const applyBanners = (rawList: BannerSlide[]) => {
+      const cleaned = sanitizeBanners(rawList);
+      if (cleaned.length > 0) {
+        setHeroSlides(cleaned);
+        updateBootstrapCache({ banners: cleaned });
+        if (cleaned[0]?.image) {
+          preloadImageUrls([cleaned[0].image]);
+        }
+        try {
+          localStorage.setItem('rare_dreams_hero_slides', JSON.stringify(cleaned));
+        } catch {}
+      }
+      setBannersLoading(false);
+    };
+
+    waitForSiteBootstrap()
+      .then((boot) => {
         if (!isMounted) return;
-        if (data?.list && Array.isArray(data.list) && data.list.length > 0) {
-          setHeroSlides(data.list);
-          try {
-            localStorage.setItem('rare_dreams_hero_slides', JSON.stringify(data.list));
-          } catch {}
+        if (boot.categories && boot.categories.length > 0) {
+          setCategoriesFromHomepage(boot.categories);
+        }
+        if (boot.banners && boot.banners.length > 0) {
+          applyBanners(boot.banners);
           return;
         }
 
-        // 2. Fetch from server disk settings API only as fallback if Supabase has no banners
-        fetch('/api/site-settings')
-          .then((res) => res.json())
-          .then((serverData) => {
-            if (!isMounted || !serverData?.success) return;
-            if (serverData.categories && Array.isArray(serverData.categories) && serverData.categories.length > 0) {
-              setCategoriesFromHomepage(serverData.categories);
+        // Fallback direct Supabase query if bootstrap missed banners
+        return getSupabaseSetting<{ list: BannerSlide[] }>('homepage_banners', { list: [] })
+          .then((data) => {
+            if (!isMounted) return;
+            if (data?.list && Array.isArray(data.list) && data.list.length > 0) {
+              applyBanners(data.list);
+              return;
             }
-            if (serverData.banners && Array.isArray(serverData.banners) && serverData.banners.length > 0) {
-              setHeroSlides(serverData.banners);
-              try {
-                localStorage.setItem('rare_dreams_hero_slides', JSON.stringify(serverData.banners));
-              } catch {}
-            }
+            // Optional server disk settings API for Node server hosting
+            return fetch('/api/site-settings')
+              .then((res) => res.json())
+              .then((serverData) => {
+                if (!isMounted || !serverData?.success) {
+                  setBannersLoading(false);
+                  return;
+                }
+                if (serverData.categories && Array.isArray(serverData.categories) && serverData.categories.length > 0) {
+                  setCategoriesFromHomepage(serverData.categories);
+                }
+                if (serverData.banners && Array.isArray(serverData.banners) && serverData.banners.length > 0) {
+                  applyBanners(serverData.banners);
+                } else {
+                  setBannersLoading(false);
+                }
+              })
+              .catch(() => {
+                if (isMounted) setBannersLoading(false);
+              });
           })
-          .catch(() => {});
+          .catch(() => {
+            if (isMounted) setBannersLoading(false);
+          });
       })
       .catch(() => {
-        // Fallback on Supabase error
-        fetch('/api/site-settings')
-          .then((res) => res.json())
-          .then((serverData) => {
-            if (!isMounted || !serverData?.success) return;
-            if (serverData.banners && Array.isArray(serverData.banners) && serverData.banners.length > 0) {
-              setHeroSlides(serverData.banners);
-            }
-          })
-          .catch(() => {});
+        if (isMounted) setBannersLoading(false);
       });
 
     return () => { isMounted = false; };
@@ -395,13 +463,13 @@ export default function Home() {
     return map;
   }, [allProducts, storeCategories]);
 
-  // 4 Main Categories (Men, Women, Kids, Footwear) in exact requested order
+  // 4 Main Categories (Men, Women, Kids, Footwear) in exact requested order (zero Unsplash fallbacks)
   const displayCategories = React.useMemo(() => {
     const defaultList = [
-      { id: '1', title: 'Men', link: '/category/Men', image: 'https://images.unsplash.com/photo-1507679799987-c73779587ccf?q=80&w=400&q=60&auto=format&fit=crop' },
-      { id: '2', title: 'Women', link: '/category/Women', image: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=400&q=60&auto=format&fit=crop' },
-      { id: '3', title: 'Kids', link: '/category/Kids', image: 'https://images.unsplash.com/photo-1519457431-44ccd64a579b?q=80&w=400&q=60&auto=format&fit=crop' },
-      { id: '4', title: 'Footwear', link: '/category/Footwear', image: 'https://images.unsplash.com/photo-1549298916-b41d501d3772?q=80&w=400&q=60&auto=format&fit=crop' },
+      { id: '1', title: 'Men', link: '/category/Men', image: '' },
+      { id: '2', title: 'Women', link: '/category/Women', image: '' },
+      { id: '3', title: 'Kids', link: '/category/Kids', image: '' },
+      { id: '4', title: 'Footwear', link: '/category/Footwear', image: '' },
     ];
     if (storeCategories && storeCategories.length > 0) {
       const sorted = sortCategoriesByStandardOrder(storeCategories);
@@ -412,7 +480,7 @@ export default function Home() {
           id: found?.id || fallback.id,
           title: expectedTitle,
           link: found?.link || fallback.link,
-          image: found?.image || fallback.image,
+          image: found?.image || '',
         };
       });
     }
@@ -430,7 +498,7 @@ export default function Home() {
       <main className="max-w-7xl mx-auto px-2 sm:px-4 md:px-6 lg:px-8 pt-1.5 sm:pt-3 space-y-4 sm:space-y-6">
 
         {/* 1. HERO SLIDER BANNER (Isolated component with zero re-renders to parent) */}
-        <HeroCarousel slides={heroSlides} />
+        <HeroCarousel slides={heroSlides} loading={bannersLoading} />
 
         {/* 2. 4 CATEGORY CARDS (Perfect 4-Grid Balanced Sizing without Blank Space) */}
         <section className="space-y-3">
@@ -443,36 +511,45 @@ export default function Home() {
           </div>
 
           <div className="grid grid-cols-4 gap-2 sm:gap-4 w-full">
-            {displayCategories.map((cat) => (
-              <Link
-                key={cat.id || cat.title}
-                to={cat.link || `/category/${cat.title}`}
-                title={cat.title}
-                aria-label={cat.title}
-                className="group flex flex-col items-center w-full text-center"
-              >
-                <div className="w-full aspect-square rounded-2xl bg-[#F5F5F8] border border-neutral-200/80 p-1.5 sm:p-2.5 flex items-center justify-center overflow-hidden shadow-2xs group-hover:shadow-md group-hover:scale-103 transition-all duration-300">
-                  {cat.image ? (
-                    <img
-                      src={cat.image || undefined}
-                      alt={cat.title}
-                      referrerPolicy="no-referrer"
-                      onError={(e) => {
-                        (e.currentTarget as HTMLImageElement).src = 'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?q=80&w=400&auto=format&fit=crop';
-                      }}
-                      className="w-full h-full object-cover object-top rounded-xl group-hover:scale-108 transition-transform duration-500"
-                    />
-                  ) : (
-                    <div className="w-full h-full rounded-xl bg-neutral-200/70 flex items-center justify-center text-xs font-bold text-neutral-500">
-                      {cat.title}
-                    </div>
-                  )}
-                </div>
-                <span className="mt-1.5 sm:mt-2 text-[11px] sm:text-xs md:text-sm font-bold text-neutral-800 group-hover:text-black transition-colors tracking-tight line-clamp-1">
-                  {cat.title}
-                </span>
-              </Link>
-            ))}
+            {displayCategories.map((cat) => {
+              const catKey = cat.id || cat.title;
+              const showImage = Boolean(cat.image && !failedCategoryImages[catKey]);
+              return (
+                <Link
+                  key={catKey}
+                  to={cat.link || `/category/${cat.title}`}
+                  title={cat.title}
+                  aria-label={cat.title}
+                  className="group flex flex-col items-center w-full text-center"
+                >
+                  <div className="w-full aspect-square rounded-2xl bg-[#F5F5F8] border border-neutral-200/80 p-1.5 sm:p-2.5 flex items-center justify-center overflow-hidden shadow-2xs group-hover:shadow-md group-hover:scale-103 transition-all duration-300">
+                    {showImage ? (
+                      <img
+                        src={cat.image}
+                        alt={cat.title}
+                        loading="eager"
+                        fetchPriority="high"
+                        decoding="sync"
+                        referrerPolicy="no-referrer"
+                        onError={() => {
+                          setFailedCategoryImages((prev) => ({ ...prev, [catKey]: true }));
+                        }}
+                        className="w-full h-full object-cover object-top rounded-xl group-hover:scale-108 transition-transform duration-500"
+                      />
+                    ) : !categoriesLoaded ? (
+                      <div className="w-full h-full rounded-xl bg-neutral-200/60" />
+                    ) : (
+                      <div className="w-full h-full rounded-xl bg-neutral-200/70 flex items-center justify-center text-xs font-bold text-neutral-600 px-1">
+                        {cat.title}
+                      </div>
+                    )}
+                  </div>
+                  <span className="mt-1.5 sm:mt-2 text-[11px] sm:text-xs md:text-sm font-bold text-neutral-800 group-hover:text-black transition-colors tracking-tight line-clamp-1">
+                    {cat.title}
+                  </span>
+                </Link>
+              );
+            })}
           </div>
         </section>
 
@@ -499,7 +576,7 @@ export default function Home() {
           const catProducts = categoryProductsMap.get(cat.title) || [];
           if (!loading && catProducts.length === 0) return null;
 
-          const banner = cat.bannerImage || DEFAULT_CATEGORY_BANNERS[normalizeCategoryTitle(cat.title)];
+          const banner = cat.bannerImage || '';
 
           return (
             <CategoryProductSection

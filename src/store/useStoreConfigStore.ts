@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { StoreConfig } from '../types';
 import { safeLocalStorageGetItem, safeLocalStorageSetItem } from '../lib/safeStorage';
 import { getSupabaseSetting, setSupabaseSetting } from '../lib/supabaseDb';
+import { getPreloadedStoreConfig, sanitizeLegacyFallbackUrl, waitForSiteBootstrap } from '../lib/siteBootstrap';
 
 export const DEFAULT_STORE_CONFIG: StoreConfig = {
   logoUrl: '/brand_logos/rare_dreams_horizontal_transparent.png',
@@ -28,7 +29,7 @@ export const DEFAULT_STORE_CONFIG: StoreConfig = {
   metaKeywords: 'Rare Dreams, kids apparel, boys panjabi, girls lehenga, baby clothes Bangladesh, footwear Dhaka, luxury kids fashion, online shopping BD, cash on delivery',
   googleSiteVerification: '',
   canonicalDomain: 'https://raredreams.com.bd',
-  ogImage: 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?q=80&w=1200&auto=format&fit=crop',
+  ogImage: '/brand_logos/rare_dreams_icon.png',
   facebookPixelId: '1502286171625978',
   facebookPageId: '',
   googleAnalyticsId: '',
@@ -55,6 +56,15 @@ const getInitialConfig = (): StoreConfig => {
     }
   } catch (e) {
     console.warn("Could not read cached store config from storage", e);
+  }
+
+  const preloaded = getPreloadedStoreConfig();
+  if (preloaded) {
+    baseConfig = { ...baseConfig, ...preloaded };
+  }
+
+  if (baseConfig.ogImage) {
+    baseConfig.ogImage = sanitizeLegacyFallbackUrl(baseConfig.ogImage) || '/brand_logos/rare_dreams_icon.png';
   }
 
   // Check dedicated fast logo storage
@@ -97,9 +107,10 @@ export const useStoreConfigStore = create<StoreConfigState>((set, get) => ({
         .catch(() => {});
     } catch {}
 
-    // 2. Supabase Cloud Database Fetch
-    getSupabaseSetting<Partial<StoreConfig>>('store_config', {})
-      .then((supaData) => {
+    // 2. Pre-boot / Supabase Cloud Database Fetch
+    waitForSiteBootstrap()
+      .then(async (boot) => {
+        const supaData = boot.storeConfig || (await getSupabaseSetting<Partial<StoreConfig>>('store_config', {}));
         if (supaData && Object.keys(supaData).length > 0) {
           const currentConfig = get().config;
           const merged = { ...DEFAULT_STORE_CONFIG, ...currentConfig, ...supaData };

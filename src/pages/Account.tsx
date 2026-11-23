@@ -56,12 +56,7 @@ interface ReviewItem {
   date: string;
 }
 
-const AVATAR_PRESETS = [
-  "https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=300&auto=format&fit=crop",
-  "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=300&auto=format&fit=crop",
-  "https://images.unsplash.com/photo-1494790108377-be9c29b29330?q=80&w=300&auto=format&fit=crop",
-  "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?q=80&w=300&auto=format&fit=crop",
-];
+
 
 const INITIAL_COUPONS = [
   { code: 'RARE10', discount: '10% OFF', description: 'Applicable on all luxury items above ৳1,000', expiry: '31 Dec 2026' },
@@ -451,12 +446,18 @@ export default function Account() {
                   to={getProductPath(prod)}
                   className="group block space-y-1.5"
                 >
-                  <div className="aspect-square rounded-xl overflow-hidden bg-neutral-100 border border-neutral-200/60">
-                    <img
-                      src={prod.images?.[0] || 'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?q=80&w=300&auto=format&fit=crop'}
-                      alt={prod.name}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                    />
+                  <div className="aspect-square rounded-xl overflow-hidden bg-neutral-100 border border-neutral-200/60 flex items-center justify-center">
+                    {prod.images?.[0] ? (
+                      <img
+                        src={prod.images[0]}
+                        alt={prod.name}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                      />
+                    ) : (
+                      <span className="text-[10px] font-bold text-neutral-400 uppercase px-1 text-center line-clamp-2">
+                        {prod.name}
+                      </span>
+                    )}
                   </div>
                   <p className="text-[11px] font-bold text-neutral-900 truncate leading-tight">
                     {prod.name}

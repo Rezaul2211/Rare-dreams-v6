@@ -46,8 +46,110 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="dns-prefetch" href="https://fonts.googleapis.com" />
     <link rel="dns-prefetch" href="https://fonts.gstatic.com" />
-    <link rel="preconnect" href="https://raqjssulymtgbeywdbjo.supabase.co" />
-    <link rel="dns-prefetch" href="https://raqjssulymtgbeywdbjo.supabase.co" />
+    <link rel="preconnect" href="https://ijopjjhqznggyiwzgoce.supabase.co" crossorigin />
+    <link rel="dns-prefetch" href="https://ijopjjhqznggyiwzgoce.supabase.co" />
+
+    <!-- Instant Pre-Boot Fetch: fetches genuine banners & categories in parallel with JS bundle -->
+    <script>
+      (function () {
+        var SUPA_URL = 'https://ijopjjhqznggyiwzgoce.supabase.co';
+        var SUPA_KEY = 'sb_publishable_bEiyoxRI1qpBddh7McHnyQ_pPCJkL0m';
+        var LEGACY_IDS = [
+          'photo-1516257984-b1b4d707412e', 'photo-1490481651871-ab68de25d43d',
+          'photo-1584917865442-de89df76afd3', 'photo-1507679799987-c73779587ccf',
+          'photo-1534528741775-53994a69daeb', 'photo-1519457431-44ccd64a579b',
+          'photo-1548036328-c9fa89d128fa', 'photo-1549298916-b41d501d3772',
+          'photo-1617137984095-74e4e5e3613f', 'photo-1622290291468-a28f7a7dc6a8',
+          'photo-1556906781-9a412961c28c', 'photo-1441986300917-64674bd600d8'
+        ];
+        function cleanUrl(u) {
+          if (!u || typeof u !== 'string') return '';
+          var t = u.trim();
+          if (!t) return '';
+          for (var i = 0; i < LEGACY_IDS.length; i++) {
+            if (t.indexOf(LEGACY_IDS[i]) !== -1) return '';
+          }
+          return t;
+        }
+        var preloaded = {};
+        function preloadImg(url) {
+          var u = cleanUrl(url);
+          if (!u || preloaded[u]) return;
+          preloaded[u] = true;
+          try {
+            var l = document.createElement('link');
+            l.rel = 'preload';
+            l.as = 'image';
+            l.href = u;
+            l.setAttribute('fetchpriority', 'high');
+            document.head.appendChild(l);
+          } catch (e) {}
+        }
+        try {
+          var ch = localStorage.getItem('rare_dreams_hero_slides');
+          if (ch) {
+            var ph = JSON.parse(ch);
+            if (Array.isArray(ph) && ph[0] && ph[0].image) preloadImg(ph[0].image);
+          }
+          var cc = localStorage.getItem('rare_dreams_categories');
+          if (cc) {
+            var pc = JSON.parse(cc);
+            if (Array.isArray(pc)) {
+              for (var k = 0; k < Math.min(4, pc.length); k++) {
+                if (pc[k] && pc[k].image) preloadImg(pc[k].image);
+              }
+            }
+          }
+        } catch (e) {}
+
+        var state = { banners: null, categories: null, storeConfig: null, resolved: false };
+        window.__PRELOADED_SITE_DATA__ = state;
+        window.__SITE_BOOTSTRAP_PROMISE__ = fetch(
+          SUPA_URL + '/rest/v1/site_settings?key=in.(homepage_banners,categories,store_config)&select=key,data',
+          {
+            headers: {
+              apikey: SUPA_KEY,
+              Authorization: 'Bearer ' + SUPA_KEY
+            }
+          }
+        )
+          .then(function (r) { return r.ok ? r.json() : []; })
+          .then(function (rows) {
+            if (Array.isArray(rows)) {
+              for (var i = 0; i < rows.length; i++) {
+                var row = rows[i];
+                if (!row || !row.data) continue;
+                if (row.key === 'homepage_banners' && Array.isArray(row.data.list) && row.data.list.length > 0) {
+                  var cleanedBanners = row.data.list.map(function (b) {
+                    return Object.assign({}, b, { image: cleanUrl(b.image) });
+                  });
+                  state.banners = cleanedBanners;
+                  try { localStorage.setItem('rare_dreams_hero_slides', JSON.stringify(cleanedBanners)); } catch (e) {}
+                  if (cleanedBanners[0] && cleanedBanners[0].image) preloadImg(cleanedBanners[0].image);
+                } else if (row.key === 'categories' && Array.isArray(row.data.list) && row.data.list.length > 0) {
+                  var cleanedCats = row.data.list.map(function (c) {
+                    return Object.assign({}, c, { image: cleanUrl(c.image), bannerImage: cleanUrl(c.bannerImage) });
+                  });
+                  state.categories = cleanedCats;
+                  try { localStorage.setItem('rare_dreams_categories', JSON.stringify(cleanedCats)); } catch (e) {}
+                  for (var j = 0; j < Math.min(4, cleanedCats.length); j++) {
+                    if (cleanedCats[j] && cleanedCats[j].image) preloadImg(cleanedCats[j].image);
+                  }
+                } else if (row.key === 'store_config' && typeof row.data === 'object') {
+                  state.storeConfig = row.data;
+                  try { localStorage.setItem('rare_dreams_cached_store_config', JSON.stringify(row.data)); } catch (e) {}
+                }
+              }
+            }
+            state.resolved = true;
+            return state;
+          })
+          .catch(function () {
+            state.resolved = true;
+            return state;
+          });
+      })();
+    </script>
 
     <!-- Google Fonts with explicit font-display: swap to eliminate render blocking and layout shifts -->
     <link 
