@@ -85,6 +85,7 @@ interface CategoryState {
   categories: CategoryItem[];
   loading: boolean;
   hasLoadedRemote: boolean;
+  hydrateFromBootstrap: () => void;
   fetchCategories: () => void;
   saveCategories: (categories: CategoryItem[]) => Promise<void>;
   addCategory: (category: Omit<CategoryItem, 'id'>) => Promise<void>;
@@ -103,6 +104,16 @@ export const useCategoryStore = create<CategoryState>((set, get) => {
     categories: initialCategories,
     loading: !(preloaded && preloaded.length > 0),
     hasLoadedRemote: Boolean(preloaded && preloaded.length > 0),
+    hydrateFromBootstrap: () => {
+      const bootCats = getPreloadedCategories();
+      if (bootCats && bootCats.length > 0) {
+        const sorted = sortCategoriesByStandardOrder(sanitizeCategories(bootCats));
+        set({ categories: sorted, loading: false, hasLoadedRemote: true });
+        safeLocalStorageSetItem('rare_dreams_categories', JSON.stringify(sorted));
+      } else if (typeof window !== 'undefined' && window.__PRELOADED_SITE_DATA__?.resolved) {
+        set({ loading: false, hasLoadedRemote: true });
+      }
+    },
     fetchCategories: () => {
       waitForSiteBootstrap()
         .then(async (boot) => {

@@ -6,7 +6,7 @@ import { getSupabaseSetting, setSupabaseSetting } from '../lib/supabaseDb';
 import { getPreloadedStoreConfig, sanitizeLegacyFallbackUrl, waitForSiteBootstrap } from '../lib/siteBootstrap';
 
 export const DEFAULT_STORE_CONFIG: StoreConfig = {
-  logoUrl: '/brand_logos/rare_dreams_horizontal_transparent.png',
+  logoUrl: '',
   facebookUrl: 'https://facebook.com/raredreamsbd',
   instagramUrl: 'https://instagram.com/raredreamsbd',
   whatsappNumber: '+8801712345678',
@@ -40,20 +40,36 @@ export const DEFAULT_STORE_CONFIG: StoreConfig = {
 interface StoreConfigState {
   config: StoreConfig;
   loading: boolean;
+  hasLoadedRemote: boolean;
+  hydrateFromBootstrap: () => void;
   fetchConfig: () => void;
   updateConfig: (newConfig: Partial<StoreConfig>) => Promise<void>;
 }
 
 const STORAGE_KEY = 'rare_dreams_cached_store_config';
 const LOGO_KEY = 'rare_dreams_custom_logo';
+const LEGACY_DEFAULT_LOGO = '/brand_logos/rare_dreams_horizontal_transparent.png';
 
-const getInitialConfig = (): StoreConfig => {
+const sanitizeLogoUrl = (url?: string): string => {
+  if (!url || typeof url !== 'string') return '';
+  const trimmed = url.trim();
+  if (!trimmed || trimmed === LEGACY_DEFAULT_LOGO) return '';
+  return trimmed;
+};
+
+const getInitialConfig = (): { config: StoreConfig; hasLogoOrRemote: boolean } => {
   let baseConfig = { ...DEFAULT_STORE_CONFIG };
+  let hasLogoOrRemote = false;
+
   try {
     const cached = safeLocalStorageGetItem(STORAGE_KEY);
     if (cached) {
       const parsed = JSON.parse(cached);
       baseConfig = { ...baseConfig, ...parsed };
+      if (parsed?.logoUrl) {
+        baseConfig.logoUrl = sanitizeLogoUrl(parsed.logoUrl);
+        if (baseConfig.logoUrl) hasLogoOrRemote = true;
+      }
     }
   } catch (e) {
     console.warn("Could not read cached store config from storage", e);
@@ -62,6 +78,8 @@ const getInitialConfig = (): StoreConfig => {
   const preloaded = getPreloadedStoreConfig();
   if (preloaded) {
     baseConfig = { ...baseConfig, ...preloaded };
+    baseConfig.logoUrl = sanitizeLogoUrl(baseConfig.logoUrl);
+    hasLogoOrRemote = true;
   }
 
   if (baseConfig.ogImage) {
@@ -70,62 +88,83 @@ const getInitialConfig = (): StoreConfig => {
 
   // Check dedicated fast logo storage
   try {
-    const customLogo = safeLocalStorageGetItem(LOGO_KEY);
-    if (customLogo && customLogo.trim().length > 0) {
-      baseConfig.logoUrl = customLogo.trim();
+    const customLogo = sanitizeLogoUrl(safeLocalStorageGetItem(LOGO_KEY) || '');
+    if (customLogo) {
+      baseConfig.logoUrl = customLogo;
+      hasLogoOrRemote = true;
     }
   } catch (e) {}
 
-  return baseConfig;
+  return { config: baseConfig, hasLogoOrRemote };
 };
 
-export const useStoreConfigStore = create<StoreConfigState>((set, get) => ({
-  config: getInitialConfig(),
-  loading: false,
+export const useStoreConfigStore = create<StoreConfigState>((set, get) => {
+  const initial = getInitialConfig();
 
-  fetchConfig: () => {
-    // 1. Sync with zero-quota server storage first
-    try {
-      fetch('/api/site-settings')
-        .then((res) => res.json())
-        .then((data) => {
-          if (data?.success) {
+  return {
+    config: initial.config,
+    loading: false,
+    hasLoadedRemote: initial.hasLogoOrRemote,
+
+    hydrateFromBootstrap: () => {
+      const preloaded = getPreloadedStoreConfig();
+      if (preloaded && Object.keys(preloaded).length > 0) {
+        const currentConfig = get().config;
+        const merged = { ...DEFAULT_STORE_CONFIG, ...currentConfig, ...preloaded };
+        merged.logoUrl = sanitizeLogoUrl(merged.logoUrl) || currentConfig.logoUrl || '';
+        if (merged.logoUrl) {
+          safeLocalStorageSetItem(LOGO_KEY, merged.logoUrl);
+        }
+        set({ config: merged, loading: false, hasLoadedRemote: true });
+        safeLocalStorageSetItem(STORAGE_KEY, JSON.stringify(merged));
+      } else if (typeof window !== 'undefined' && window.__PRELOADED_SITE_DATA__?.resolved) {
+        set({ hasLoadedRemote: true });
+      }
+    },
+
+    fetchConfig: () => {
+      // 1. Pre-boot / Supabase Cloud Database Fetch (Primary Source of Truth)
+      waitForSiteBootstrap()
+        .then(async (boot) => {
+          const supaData = boot.storeConfig || (await getSupabaseSetting<Partial<StoreConfig>>('store_config', {}));
+          if (supaData && Object.keys(supaData).length > 0) {
             const currentConfig = get().config;
-            const serverLogo = data.logoUrl;
-            const serverSettings = data.settings;
+            const merged = { ...DEFAULT_STORE_CONFIG, ...currentConfig, ...supaData };
+            merged.logoUrl = sanitizeLogoUrl(merged.logoUrl);
 
-            const merged = { ...currentConfig, ...(serverSettings || {}) };
-
-            if (serverLogo && serverLogo.trim().length > 0) {
-              merged.logoUrl = serverLogo.trim();
-              safeLocalStorageSetItem(LOGO_KEY, serverLogo.trim());
+            if (merged.logoUrl) {
+              safeLocalStorageSetItem(LOGO_KEY, merged.logoUrl);
             }
 
-            set({ config: merged, loading: false });
+            set({ config: merged, loading: false, hasLoadedRemote: true });
             safeLocalStorageSetItem(STORAGE_KEY, JSON.stringify(merged));
+            return;
           }
+
+          // 2. Optional server fallback only if Supabase has no store_config
+          try {
+            const res = await fetch('/api/site-settings');
+            const data = await res.json();
+            if (data?.success) {
+              const currentConfig = get().config;
+              const serverLogo = sanitizeLogoUrl(data.logoUrl);
+              const merged = { ...currentConfig, ...(data.settings || {}) };
+              if (serverLogo) {
+                merged.logoUrl = serverLogo;
+                safeLocalStorageSetItem(LOGO_KEY, serverLogo);
+              }
+              set({ config: merged, loading: false, hasLoadedRemote: true });
+              safeLocalStorageSetItem(STORAGE_KEY, JSON.stringify(merged));
+              return;
+            }
+          } catch {}
+
+          set({ loading: false, hasLoadedRemote: true });
         })
-        .catch(() => {});
-    } catch {}
-
-    // 2. Pre-boot / Supabase Cloud Database Fetch
-    waitForSiteBootstrap()
-      .then(async (boot) => {
-        const supaData = boot.storeConfig || (await getSupabaseSetting<Partial<StoreConfig>>('store_config', {}));
-        if (supaData && Object.keys(supaData).length > 0) {
-          const currentConfig = get().config;
-          const merged = { ...DEFAULT_STORE_CONFIG, ...currentConfig, ...supaData };
-
-          if (merged.logoUrl) {
-            safeLocalStorageSetItem(LOGO_KEY, merged.logoUrl);
-          }
-
-          set({ config: merged, loading: false });
-          safeLocalStorageSetItem(STORAGE_KEY, JSON.stringify(merged));
-        }
-      })
-      .catch(() => {});
-  },
+        .catch(() => {
+          set({ loading: false, hasLoadedRemote: true });
+        });
+    },
 
   updateConfig: async (newConfig: Partial<StoreConfig>) => {
     const current = get().config;
@@ -170,5 +209,6 @@ export const useStoreConfigStore = create<StoreConfigState>((set, get) => ({
       console.warn("[StoreConfig] Error saving to Supabase:", e);
     }
   },
-}));
+  };
+});
 

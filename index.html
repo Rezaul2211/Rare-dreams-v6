@@ -86,6 +86,8 @@
           } catch (e) {}
         }
         try {
+          var cl = localStorage.getItem('rare_dreams_custom_logo');
+          if (cl) preloadImg(cl);
           var ch = localStorage.getItem('rare_dreams_hero_slides');
           if (ch) {
             var ph = JSON.parse(ch);
@@ -137,7 +139,13 @@
                   }
                 } else if (row.key === 'store_config' && typeof row.data === 'object') {
                   state.storeConfig = row.data;
-                  try { localStorage.setItem('rare_dreams_cached_store_config', JSON.stringify(row.data)); } catch (e) {}
+                  try {
+                    localStorage.setItem('rare_dreams_cached_store_config', JSON.stringify(row.data));
+                    if (row.data.logoUrl && typeof row.data.logoUrl === 'string' && row.data.logoUrl.trim()) {
+                      localStorage.setItem('rare_dreams_custom_logo', row.data.logoUrl.trim());
+                      preloadImg(row.data.logoUrl.trim());
+                    }
+                  } catch (e) {}
                 }
               }
             }
