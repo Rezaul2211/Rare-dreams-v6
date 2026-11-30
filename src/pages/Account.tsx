@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useNavigate, Link } from 'react-router-dom';
 import { supabase, getAuthHeaders } from '../lib/supabase';
 import { useAuthStore } from '../store/useAuthStore';
+import { isAdminOrSeller } from '../lib/roles';
 import { useCartStore } from '../store/useCartStore';
 import { useWishlistStore } from '../store/useWishlistStore';
 import { useFlyToCart } from '../context/FlyToCartContext';
@@ -336,7 +337,7 @@ export default function Account() {
   const initialLetter = cleanDisplayName.charAt(0).toUpperCase() || 'R';
   const totalSalesCount = orders.length;
   const pendingOrdersCount = orders.filter(o => o.status?.toLowerCase() === 'pending').length;
-  const isAdmin = user?.role === 'admin' || user?.role === 'seller' || user?.email?.toLowerCase().trim() === 'xmrezaul.karim998@gmail.com';
+  const isAdmin = isAdminOrSeller(user);
 
   const getFilteredOrders = (filter: string) => {
     if (filter === 'All') return orders;

@@ -3,6 +3,7 @@ import { useAuthStore } from '../store/useAuthStore';
 import { useLanguageStore } from '../store/useLanguageStore';
 import { Review } from '../types';
 import { getSupabaseReviews, addSupabaseReview, getSupabaseSetting, setSupabaseSetting } from '../lib/supabaseDb';
+import { isAdminOrSeller } from '../lib/roles';
 import { 
   Star, 
   CheckCircle2, 
@@ -176,7 +177,7 @@ export const ProductReviews: React.FC<ProductReviewsProps> = React.memo(({
     try {
       if (!user) return false;
       // Store Admin is always allowed
-      if (user?.email === 'xmrezaul.karim998@gmail.com' || user?.role === 'admin') return true;
+      if (isAdminOrSeller(user)) return true;
 
       // Allow reviews from logged-in customers
       return true;
@@ -698,7 +699,7 @@ export const ProductReviews: React.FC<ProductReviewsProps> = React.memo(({
                 </button>
 
                 {/* Admin Reply Button if user is Admin */}
-                {(user?.role === 'admin' || user?.email === 'xmrezaul.karim998@gmail.com') && !rev.adminReply && (
+                {isAdminOrSeller(user) && !rev.adminReply && (
                   <button
                     onClick={() => {
                       setReplyingToId(replyingToId === rev.id ? null : rev.id);

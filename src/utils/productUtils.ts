@@ -199,8 +199,11 @@ export function getProductPath(product: { code?: string; sku?: string; id: strin
  * Example: https://raredreams.pages.dev/p/RD001
  */
 export function getProductShareUrl(product: { code?: string; sku?: string; id: string } | string | null | undefined): string {
+  const origin = typeof window !== 'undefined' && window.location?.origin
+    ? window.location.origin
+    : 'https://raredreams.pages.dev';
   const code = getProductCode(product);
-  if (!code) return 'https://raredreams.pages.dev/shop';
-  return `https://raredreams.pages.dev/p/${code}`;
+  if (!code) return `${origin}/shop`;
+  return `${origin}/p/${code}`;
 }
 

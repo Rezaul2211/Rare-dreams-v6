@@ -1,9 +1,14 @@
 import { createClient } from '@supabase/supabase-js';
 
-// STRICTLY FORCING THE CORRECT DATABASE
-// We are bypassing import.meta.env because Cloudflare Dashboard has the old keys cached/saved in its Environment Variables settings.
-const SUPABASE_URL = 'https://ijopjjhqznggyiwzgoce.supabase.co';
-const SUPABASE_ANON_KEY = 'sb_publishable_bEiyoxRI1qpBddh7McHnyQ_pPCJkL0m';
+// Use Cloudflare/Vite environment variables when migrating to a new Supabase project, with fallback to current project
+const SUPABASE_URL = (
+  ((import.meta as any).env?.VITE_SUPABASE_URL as string | undefined) ||
+  'https://ijopjjhqznggyiwzgoce.supabase.co'
+).trim();
+const SUPABASE_ANON_KEY = (
+  ((import.meta as any).env?.VITE_SUPABASE_ANON_KEY as string | undefined) ||
+  'sb_publishable_bEiyoxRI1qpBddh7McHnyQ_pPCJkL0m'
+).trim();
 
 // Primary client-side Supabase client
 export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {

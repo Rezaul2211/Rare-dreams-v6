@@ -1,6 +1,7 @@
 import React from 'react';
 import { Navigate, Outlet, Link, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../../store/useAuthStore';
+import { isAdminOrSeller } from '../../lib/roles';
 import { 
   Package, 
   ShoppingCart, 
@@ -30,7 +31,7 @@ export default function AdminLayout() {
     );
   }
 
-  const isAuthorized = user && (user.role === 'admin' || user.role === 'seller' || user.email?.toLowerCase().trim() === 'xmrezaul.karim998@gmail.com');
+  const isAuthorized = isAdminOrSeller(user);
 
   if (!isAuthorized) {
     return <Navigate to="/login" replace />;

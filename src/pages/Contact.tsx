@@ -13,6 +13,7 @@ import {
   CheckCircle2
 } from 'lucide-react';
 import { useStoreConfigStore } from '../store/useStoreConfigStore';
+import { SUPER_ADMIN_EMAIL } from '../lib/roles';
 import SEO from '../components/SEO';
 
 export default function Contact() {
@@ -123,11 +124,11 @@ export default function Contact() {
             </div>
             <div>
               <h4 className="text-xs font-bold text-neutral-400 uppercase tracking-wider">Email Support</h4>
-              <p className="font-bold text-neutral-900 text-sm mt-0.5 break-all">{config.supportEmail || 'xmrezaul.karim998@gmail.com'}</p>
+              <p className="font-bold text-neutral-900 text-sm mt-0.5 break-all">{config.supportEmail || SUPER_ADMIN_EMAIL}</p>
               <p className="text-[11px] text-neutral-500 mt-1">Response within 12-24 hours</p>
             </div>
             <a 
-              href={`mailto:${config.supportEmail || 'xmrezaul.karim998@gmail.com'}`}
+              href={`mailto:${config.supportEmail || SUPER_ADMIN_EMAIL}`}
               className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-600 hover:text-blue-700"
             >
               <span>Send Email</span> &rarr;

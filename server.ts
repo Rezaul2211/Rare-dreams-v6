@@ -9,6 +9,7 @@ import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || "https://ijopjjhqznggyiwzgoce.supabase.co";
 const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY || "sb_publishable_bEiyoxRI1qpBddh7McHnyQ_pPCJkL0m";
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+const SUPER_ADMIN_EMAIL = (process.env.SUPER_ADMIN_EMAIL || process.env.VITE_SUPER_ADMIN_EMAIL || "xmrezaul.karim998@gmail.com").toLowerCase().trim();
 
 let supabaseServer: any = null;
 function getSupabaseServer() {
@@ -68,7 +69,7 @@ app.use(express.static(path.join(process.cwd(), 'public')));
 app.use((req, res, next) => {
   res.setHeader(
     'Link',
-    '<https://fonts.googleapis.com>; rel=preconnect, <https://fonts.gstatic.com>; rel=preconnect; crossorigin, <https://ijopjjhqznggyiwzgoce.supabase.co>; rel=preconnect'
+    `<https://fonts.googleapis.com>; rel=preconnect, <https://fonts.gstatic.com>; rel=preconnect; crossorigin, <${SUPABASE_URL}>; rel=preconnect`
   );
   next();
 });
@@ -852,7 +853,7 @@ async function isUserAuthorizedAdmin(email: string, role?: string): Promise<bool
   const cleanRole = (role || '').toLowerCase().trim();
   
   if (cleanRole === 'admin' || cleanRole === 'seller' || cleanRole === 'superadmin') return true;
-  if (cleanEmail === 'xmrezaul.karim998@gmail.com' || cleanEmail === 'admin@raredreamsbd.com') return true;
+  if (cleanEmail === SUPER_ADMIN_EMAIL || cleanEmail === 'admin@raredreamsbd.com') return true;
   
   // Check Supabase site_settings 'authorized_roles'
   try {
@@ -956,7 +957,7 @@ async function notifyAllAdminsOfNewOrder(orderData: {
   }
 
   // 2. Get current authorized roles from database to match even if role changed dynamically
-  let authorizedEmails = new Set<string>(['xmrezaul.karim998@gmail.com', 'admin@raredreamsbd.com']);
+  let authorizedEmails = new Set<string>([SUPER_ADMIN_EMAIL, 'admin@raredreamsbd.com']);
   try {
     const supa = getSupabaseServer();
     if (supa) {

@@ -15,8 +15,6 @@ interface AuthState {
   updateUserProfile: (data: Partial<User>) => Promise<void>;
 }
 
-const ADMIN_EMAIL = 'xmrezaul.karim998@gmail.com';
-
 export const useAuthStore = create<AuthState>((set, get) => ({
   user: null,
   loading: true,

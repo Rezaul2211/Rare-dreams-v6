@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase';
 import { playOrderNotificationSound } from '../lib/notificationAudio';
 import { BellRing, X, ShoppingBag } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { isAdminOrSeller } from '../lib/roles';
 
 export default function AdminNotificationListener() {
   const { user } = useAuthStore();
@@ -18,12 +19,7 @@ export default function AdminNotificationListener() {
   const isInitialized = useRef<boolean>(false);
 
   // Check if user has admin/seller privileges
-  const isAdmin = 
-    user && 
-    (user.role === 'admin' || 
-     user.role === 'seller' || 
-     user.email?.toLowerCase().trim() === 'xmrezaul.karim998@gmail.com' ||
-     user.email?.toLowerCase().trim() === 'admin@raredreamsbd.com');
+  const isAdmin = isAdminOrSeller(user);
 
   // Push Permission auto-checker
   useEffect(() => {

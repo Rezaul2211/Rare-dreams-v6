@@ -25,6 +25,7 @@ import { useCategoryStore } from '../store/useCategoryStore';
 import { useStoreConfigStore } from '../store/useStoreConfigStore';
 import { useLanguageStore } from '../store/useLanguageStore';
 import { FlyToCartProvider, useFlyToCart } from '../context/FlyToCartContext';
+import { isAdminOrSeller } from '../lib/roles';
 import { HeaderSearch } from './HeaderSearch';
 import Footer from './Footer';
 import Logo from './Logo';
@@ -723,7 +724,7 @@ function LayoutInner() {
 
             {/* 5. Admin Panel Button (Visible for Admin Users & When on Admin Routes) */}
             {(() => {
-              const isAdmin = user && (user.role === 'admin' || user.role === 'seller' || user.email?.toLowerCase().trim() === 'xmrezaul.karim998@gmail.com');
+              const isAdmin = isAdminOrSeller(user);
               const isOnAdmin = location.pathname.startsWith('/admin');
               if (!isAdmin && !isOnAdmin) return null;
 

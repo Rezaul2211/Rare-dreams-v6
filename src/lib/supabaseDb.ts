@@ -408,8 +408,14 @@ export async function addSupabaseReview(review: any): Promise<boolean> {
 // ----------------------------------------------------------------------------
 
 export async function getSupabaseRoles(): Promise<any[]> {
+  const superAdmin = (
+    ((import.meta as any).env?.VITE_SUPER_ADMIN_EMAIL as string | undefined) ||
+    'xmrezaul.karim998@gmail.com'
+  )
+    .toLowerCase()
+    .trim();
   return await getSupabaseSetting<any[]>('authorized_roles', [
-    { email: 'xmrezaul.karim998@gmail.com', role: 'admin', phone: '', name: 'Super Admin' },
+    { email: superAdmin, role: 'admin', phone: '', name: 'Super Admin' },
     { email: 'admin@raredreamsbd.com', role: 'admin', phone: '', name: 'Admin' }
   ]);
 }

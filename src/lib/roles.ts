@@ -1,6 +1,21 @@
 import { getSupabaseRoles, saveSupabaseRoles, getSupabaseUsers, saveSupabaseUser } from './supabaseDb';
 
-export const SUPER_ADMIN_EMAIL = 'xmrezaul.karim998@gmail.com';
+export const SUPER_ADMIN_EMAIL = (
+  ((import.meta as any).env?.VITE_SUPER_ADMIN_EMAIL as string | undefined) ||
+  'xmrezaul.karim998@gmail.com'
+)
+  .toLowerCase()
+  .trim();
+
+export function isSuperAdminEmail(email?: string | null): boolean {
+  const cleanEmail = (email || '').toLowerCase().trim();
+  return Boolean(cleanEmail && (cleanEmail === SUPER_ADMIN_EMAIL || cleanEmail === 'admin@raredreamsbd.com'));
+}
+
+export function isAdminOrSeller(user?: { role?: string | null; email?: string | null } | null): boolean {
+  if (!user) return false;
+  return user.role === 'admin' || user.role === 'seller' || isSuperAdminEmail(user.email);
+}
 
 /**
  * Checks if a given email is granted admin or seller role.
@@ -8,7 +23,7 @@ export const SUPER_ADMIN_EMAIL = 'xmrezaul.karim998@gmail.com';
 export async function fetchUserRole(email: string, userUid?: string, existingRole?: string): Promise<'admin' | 'seller' | 'customer'> {
   const cleanEmail = (email || '').toLowerCase().trim();
   
-  if (cleanEmail === SUPER_ADMIN_EMAIL || cleanEmail === 'admin@raredreamsbd.com') {
+  if (isSuperAdminEmail(cleanEmail)) {
     return 'admin';
   }
 

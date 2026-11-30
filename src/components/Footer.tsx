@@ -14,6 +14,7 @@ import {
 import { useStoreConfigStore } from '../store/useStoreConfigStore';
 import { useCategoryStore } from '../store/useCategoryStore';
 import { useLanguageStore, translateCategory } from '../store/useLanguageStore';
+import { SUPER_ADMIN_EMAIL } from '../lib/roles';
 import Logo from './Logo';
 
 export const Footer = React.memo(function Footer() {
@@ -66,7 +67,7 @@ export const Footer = React.memo(function Footer() {
                  </p>
                  <p className="flex items-center gap-2">
                    <Mail size={14} className="text-emerald-500 shrink-0"/> 
-                   <span>{config.supportEmail || 'xmrezaul.karim998@gmail.com'}</span>
+                   <span>{config.supportEmail || SUPER_ADMIN_EMAIL}</span>
                  </p>
                  <p className="flex items-start gap-2 max-w-xs">
                    <MapPin size={14} className="mt-0.5 text-emerald-500 shrink-0"/> 

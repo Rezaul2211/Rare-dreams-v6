@@ -4,8 +4,30 @@ import path from 'path';
 import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
+  const prebootSupaUrl = (
+    process.env.VITE_SUPABASE_URL ||
+    process.env.SUPABASE_URL ||
+    'https://ijopjjhqznggyiwzgoce.supabase.co'
+  ).trim();
+  const prebootSupaKey = (
+    process.env.VITE_SUPABASE_ANON_KEY ||
+    process.env.SUPABASE_ANON_KEY ||
+    'sb_publishable_bEiyoxRI1qpBddh7McHnyQ_pPCJkL0m'
+  ).trim();
+
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [
+      react(),
+      tailwindcss(),
+      {
+        name: 'inject-supabase-preboot',
+        transformIndexHtml(html) {
+          return html
+            .replace(/__PREBOOT_SUPABASE_URL__/g, prebootSupaUrl)
+            .replace(/__PREBOOT_SUPABASE_KEY__/g, prebootSupaKey);
+        },
+      },
+    ],
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),
