@@ -66,17 +66,20 @@ export const FlyToCartProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         }
       }
 
-      // 3. Find target cart icon - ALWAYS target the top header cart bag icon
+      // 3. Find target cart icon - prioritize visible cart icon (mobile product floating cart, desktop header, or mobile header)
       let targetX = window.innerWidth - 32;
       let targetY = 28;
 
-      const headerIcon = document.getElementById('header-cart-icon');
-
-      if (headerIcon) {
-        const targetRect = headerIcon.getBoundingClientRect();
-        if (targetRect.width > 0 && targetRect.height > 0) {
-          targetX = targetRect.left + targetRect.width / 2;
-          targetY = Math.max(16, targetRect.top + targetRect.height / 2);
+      const candidateIds = ['product-mobile-cart-icon', 'header-cart-icon', 'header-cart-icon-mobile'];
+      for (const id of candidateIds) {
+        const el = document.getElementById(id);
+        if (el) {
+          const targetRect = el.getBoundingClientRect();
+          if (targetRect.width > 0 && targetRect.height > 0) {
+            targetX = targetRect.left + targetRect.width / 2;
+            targetY = Math.max(16, targetRect.top + targetRect.height / 2);
+            break;
+          }
         }
       }
 

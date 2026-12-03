@@ -145,6 +145,7 @@ function LayoutInner() {
     location.pathname.startsWith('/returns');
 
   const isCheckoutPage = location.pathname.startsWith('/checkout');
+  const isProductDetailPage = location.pathname.startsWith('/p/') || location.pathname.startsWith('/product/');
   const isCategoryOrShopPage = location.pathname.startsWith('/category') || location.pathname.startsWith('/shop');
 
   useEffect(() => {
@@ -172,7 +173,7 @@ function LayoutInner() {
       {/* ========================================================= */}
       {/* HEADER: SMART STICKY WITH HIGH PERFORMANCE LIGHTWEIGHT STYLING */}
       {/* ========================================================= */}
-      <header className={`sticky top-0 z-40 bg-white/95 border-b border-neutral-200/80 shadow-2xs transition-transform duration-300 ease-out ${
+      <header className={`${isProductDetailPage ? 'hidden md:block ' : ''}sticky top-0 z-40 bg-white/95 border-b border-neutral-200/80 shadow-2xs transition-transform duration-300 ease-out ${
         isHeaderVisible ? 'translate-y-0' : '-translate-y-full'
       }`}>
         <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8">
@@ -599,8 +600,8 @@ function LayoutInner() {
         </Suspense>
       )}
 
-      {/* Floating Lightweight Mobile Bottom Navigation (Always Visible on Mobile for Customers and Admin) */}
-      {!location.pathname.startsWith('/checkout') && !location.pathname.startsWith('/product') && typeof document !== 'undefined' && document.body && createPortal(
+      {/* Floating Lightweight Mobile Bottom Navigation (Hidden on Checkout and Product Detail pages) */}
+      {!isCheckoutPage && !isProductDetailPage && typeof document !== 'undefined' && document.body && createPortal(
         <nav 
           aria-label="Mobile Navigation"
           className="md:hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-[990] pointer-events-auto"

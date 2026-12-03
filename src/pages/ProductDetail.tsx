@@ -255,8 +255,12 @@ export default function ProductDetail() {
   const [activeDesktopTab, setActiveDesktopTab] = useState<'details' | 'specs' | 'shipping'>('details');
 
   const { isWishlisted, toggleWishlist } = useWishlistStore();
-  const { animateAddToCart } = useFlyToCart();
-  const { addItem, setDirectCheckoutItem } = useCartStore();
+  const { animateAddToCart, isCartBouncing } = useFlyToCart();
+  const { items: cartItems, addItem, setDirectCheckoutItem } = useCartStore();
+  const cartItemCount = useMemo(
+    () => cartItems.reduce((total, item) => total + (item.quantity || 1), 0),
+    [cartItems]
+  );
   const favorited = product ? isWishlisted(product.id) : false;
 
   const discountPct = calculateDiscount(product) || 0;
@@ -650,6 +654,18 @@ ${selectedColor ? `🎨 রং: ${selectedColor}\n` : ''}${selectedSize ? `📏 
     }
   }, [product]);
 
+  const handleBack = useCallback(() => {
+    if (window.history.length > 1) {
+      navigate(-1);
+    } else {
+      navigate('/shop');
+    }
+  }, [navigate]);
+
+  const handleGoToCart = useCallback(() => {
+    navigate('/cart');
+  }, [navigate]);
+
   // Keep browser URL strictly on clean short code (e.g. /p/RD001) if accessed via legacy ID
   useEffect(() => {
     if (product && id) {
@@ -710,7 +726,7 @@ ${selectedColor ? `🎨 রং: ${selectedColor}\n` : ''}${selectedSize ? `📏 
       {/* ========================================================= */}
       {/* MOBILE LAYOUT (EXACT APPROVED MOBILE DESIGN - FOR < md)   */}
       {/* ========================================================= */}
-      <div className="md:hidden max-w-md sm:max-w-xl mx-auto px-0 sm:px-4 sm:py-3">
+      <div className="md:hidden max-w-xl mx-auto bg-white">
         
         {/* ========================================================= */}
         {/* PRODUCT IMAGE GALLERY SECTION (Reference Image Match)     */}
@@ -723,6 +739,10 @@ ${selectedColor ? `🎨 রং: ${selectedColor}\n` : ''}${selectedSize ? `📏 
           favorited={favorited}
           onToggleWishlist={() => toggleWishlist(product.id)}
           onShare={handleShare}
+          onBack={handleBack}
+          onGoToCart={handleGoToCart}
+          cartItemCount={cartItemCount}
+          isCartBouncing={isCartBouncing}
           parsedVideo={parsedVideo}
           isVideoActive={isVideoActive}
           onToggleVideo={setIsVideoActive}
@@ -731,7 +751,7 @@ ${selectedColor ? `🎨 রং: ${selectedColor}\n` : ''}${selectedSize ? `📏 
         {/* ========================================================= */}
         {/* WHITE CARD CONTENT SHEET (Balanced & Clean)               */}
         {/* ========================================================= */}
-        <div className="bg-white px-4 py-4 sm:p-7 sm:rounded-b-[32px] sm:border-x sm:border-b border-neutral-100 shadow-xs space-y-3.5">
+        <div className="bg-white px-4 pt-3 pb-5 sm:px-6 sm:pb-7 space-y-3.5">
           
           {/* Top Discount Tag (Only if discount exists) */}
           {discountPct > 0 && (
